@@ -4,7 +4,7 @@
 
 <!-- rumdl-disable MD089 -->
 詳細なフック実測は[先行調査](2026-11-13-git-commit-message-input.md)を、検討中の実装方針は[設計
-案](../design/commit-message-parsing-and-linting.md)を参照する。Git 固有の実装挙動は、特記のない限り
+案](../design/commit-message-filtering.md)を参照する。Git 固有の実装挙動は、特記のない限り
 Git v2.54.0 のソースに基づく。
 <!-- rumdl-enable MD089 -->
 

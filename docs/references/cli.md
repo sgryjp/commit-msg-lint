@@ -165,7 +165,7 @@ For standard input and `--edit`, the CLI excludes comment lines and truncates at
 default. It does not rewrite the input file. History input checks Git's message output without these
 filters and does not read or validate the filtering environment variables or resolve a Git comment
 prefix. The public `lint(input, config)` library API and Web demo also check the original input
-without this filtering. See the [design](../design/commit-message-parsing-and-linting.md) and
+without this filtering. See the [design](../design/commit-message-filtering.md) and
 [decision record](../adr/0002-default-message-filtering.md) for the rationale and full constraints.
 
 | Environment variable | Effect | Default |

@@ -11,7 +11,7 @@ feature. Group them by area; prioritize individual items when they are triaged.
 ## Message compatibility
 
 - [ ] Verify the
-  [message-filtering implementation](docs/design/commit-message-parsing-and-linting.md) on Windows,
+  [message-filtering implementation](docs/design/commit-message-filtering.md) on Windows,
   including actual Git for Windows hook and CRLF scissors behavior.
 - [ ] Evaluate an explicit comment-prefix override through an environment variable or CLI option,
   including stable agent-driven commits and filtering in environments without Git, such as WASM.

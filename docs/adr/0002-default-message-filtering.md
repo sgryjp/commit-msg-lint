@@ -26,5 +26,5 @@ is linted.
 
 The existing policies of measuring display width and separating warnings from errors to preserve
 room for agent judgment remain unchanged. See
-[Preprocessing and Linting Design](../design/commit-message-parsing-and-linting.md) <!-- rumdl-disable-line MD089 -->
+[Message Filtering Design](../design/commit-message-filtering.md) <!-- rumdl-disable-line MD089 -->
 for details on the specification and constraints.
