@@ -3,48 +3,44 @@
 - 調査日: 2026-11-09
 - 対象バージョン: `gitlint-core` main ブランチ(最終コミット `4d91197`, 2023-09-02)。
   PyPI 上の最新リリースは 0.19.1(2023-03-10)で、パーサー部分に差はない。
-- 方法: `jorisroovers/gitlint` のソースを読み、Python 3.13 / Git 2.43 上
-  で `GitCommitMessage.from_full_message` と `GitLinter.lint` を直接呼んで挙動を確認した。
+- 方法: `jorisroovers/gitlint` のソースを読み、Python 3.13 / Git 2.43 上 で `GitCommitMessage.from_full_message` と
+  `GitLinter.lint` を直接呼んで挙動を確認した。
 - 備考: main は 2023-09 以降、依存更新以外のコミットがなく、リリースも 0.19.1 で止まっている。
 
 ## 後日訂正 (2026-11-13)
 
+<!-- rumdl-disable MD013 -->
 Git のフック入力を調べた後続調査により、この報告の Git 互換性に
 関する説明・推奨を次のとおり訂正する。gitlint 自身のパーサー挙動の
 記述は訂正対象ではない。詳細は
 [後続調査](2026-11-13-git-commit-message-input.md)の 3〜4、8.1、9 章を参照。 <!-- rumdl-disable-line MD089 -->
+<!-- rumdl-enable MD013 -->
 
-- 3.3 節の「フックはクリーンアップ前のファイルを受け取る」は正しいが、
-  そこから「コメント行は Git のテンプレートコメントなので除去してよい」
-  と一般化するのは誤りである。`-m` / `-F` の既定では `whitespace`
-  cleanup となり、コメント行は最終コミットにも残る。フックから cleanup
-  方式は確定できないため、コメント行の無条件除去は Git の挙動と一致
-  しない場合がある。
-- 3.3・4 章で説明した gitlint のシザー行処理は、改行を `splitlines()` で
-  正規化してから照合する。Git 側は LF 終端の行にだけ一致するため、CRLF
-  のシザー行について「Git と同じ」とは言えない。また Git は `-v` /
-  `commit.verbose` でもシザー行以降を切り捨てる。
+- 3.3 節の「フックはクリーンアップ前のファイルを受け取る」は正しいが、 そこから「コメント行は Git
+  のテンプレートコメントなので除去してよい」 と一般化するのは誤りである。`-m` / `-F` の既定では `whitespace` cleanup
+  となり、コメント行は最終コミットにも残る。フックから cleanup 方式は確定できないため、コメント行の無条件除去は Git
+  の挙動と一致 しない場合がある。
+- 3.3・4 章で説明した gitlint のシザー行処理は、改行を `splitlines()` で 正規化してから照合する。Git 側は LF
+  終端の行にだけ一致するため、CRLF のシザー行について「Git と同じ」とは言えない。また Git は `-v` / `commit.verbose`
+  でもシザー行以降を切り捨てる。
 - 8 章の「`auto` を Git と同じ規則で解決する」推奨を撤回する。Git が
-  選んだコメント文字はフックから確実に得られず、`auto` 自体も非推奨で
-  Git 3.0 で削除予定である。互換動作を独自に再現する根拠にはしない。
-- 8 章の「フック入力では先頭空行をスキップしてヘッダーを探す」という
-  推奨は、Git cleanup 後の内容と cleanup 前のフック入力を混同していた。
-  cleanup を linter 側で明示的に再現する場合を除き、フック入力の元の行と
-  行番号を保つべきである。
+  選んだコメント文字はフックから確実に得られず、`auto` 自体も非推奨で Git 3.0
+  で削除予定である。互換動作を独自に再現する根拠にはしない。
+- 8 章の「フック入力では先頭空行をスキップしてヘッダーを探す」という 推奨は、Git cleanup 後の内容と cleanup
+  前のフック入力を混同していた。
+  cleanup を linter 側で明示的に再現する場合を除き、フック入力の元の行と 行番号を保つべきである。
 
 ## 1. 要約
 
-- gitlint のパーサーは `gitlint/git.py` の `GitCommitMessage.from_full_message` という
-  **約 15 行の静的メソッド** だけである。文法、トークナイザー、状態機械のいずれもない。
-- 処理は「`str.splitlines()` で行分割 → シザー行以降を切り捨て → コメント文字で始まる行を除去 →
-  1 行目を title、残りを body」で終わる。**出力は `title: str` と `body: list[str]` の 2 要素** で、
-  footer やトレーラーの概念は存在しない。
-- Conventional Commits はパーサーではなく、contrib ルール
-  `CT1`(`contrib-title-conventional-commits`)が title 1 行に正規表現を当てて検査するだけである。
+- gitlint のパーサーは `gitlint/git.py` の `GitCommitMessage.from_full_message` という **約 15 行の静的メソッド**
+  だけである。文法、トークナイザー、状態機械のいずれもない。
+- 処理は「`str.splitlines()` で行分割 → シザー行以降を切り捨て → コメント文字で始まる行を除去 → 1 行目を title、残りを
+  body」で終わる。**出力は `title: str` と `body: list[str]` の 2 要素** で、 footer やトレーラーの概念は存在しない。
+- Conventional Commits はパーサーではなく、contrib ルール `CT1`(`contrib-title-conventional-commits`)が title 1
+  行に正規表現を当てて検査するだけである。
   type / scope / subject は構造として取り出されない。
-- 位置情報は「行番号」のみで、それもパーサーではなく lint エンジンがルール呼び出し時に
-  `1`(title) と `2` 以降(body)を振る。コメント行除去後の行番号なので、
-  **元ファイル上の行番号とずれる**。列情報はない。
+- 位置情報は「行番号」のみで、それもパーサーではなく lint エンジンがルール呼び出し時に `1`(title) と `2`
+  以降(body)を振る。コメント行除去後の行番号なので、 **元ファイル上の行番号とずれる**。列情報はない。
 - 長さは Python の `len()`(Unicode コードポイント数)で測る。全角文字も絵文字も 1 である。
 
 ## 2. パッケージ構成と呼び出し経路
@@ -63,14 +59,13 @@ gitlint CLI (cli.py, click)
        └ CommitRule                       コミット全体に適用、line_nr はルールが任意に決める
 ```
 
-- `git.py`(466 行): git コマンド呼び出し、`GitContext`、`GitCommitMessage`(パーサー)、
-  `GitCommit` 系
+- `git.py`(466 行): git コマンド呼び出し、`GitContext`、`GitCommitMessage`(パーサー)、 `GitCommit` 系
 - `lint.py`(128 行): ルール分類と適用、行番号付与、違反のソート
 - `rules.py`(493 行): 組み込みルール(T1〜T8, B1〜B8, M1, I1〜I4)
 - `contrib/rules/*.py`: CT1(Conventional Commits)、CC1(Signed-off-by)、CC2、CC3
 
-パーサーと git コマンド実行が同じモジュールにあり、`GitCommitMessage` はコメント文字を得るために
-`GitContext` を引数に取る。
+パーサーと git コマンド実行が同じモジュールにあり、`GitCommitMessage` はコメント文字を得るために `GitContext`
+を引数に取る。
 `GitContext.commentchar` は `git config --get core.commentchar` を実行して得るため、
 **パースに git プロセスの起動が絡む**(未設定時は `#`)。
 
@@ -107,23 +102,22 @@ class GitCommitMessage:
 
 - **title と body の 2 分割しかない**。空行による段落区切り、footer、トレーラーは
   いずれも表現されない。`BREAKING CHANGE:` や `Signed-off-by:` も body の 1 行にすぎない。
-- body の先頭要素は通常、ヘッダー直後の空行 `""` である。空行は区切りとして消費されず、
-  データとして残る。そのため body を扱うルールは「`body[0]` が空かどうか」「`body[1:]` から本文」
-  といった約束を各自で持っている(B4, B6, B8)。
+- body の先頭要素は通常、ヘッダー直後の空行 `""` である。空行は区切りとして消費されず、 データとして残る。そのため body
+  を扱うルールは「`body[0]` が空かどうか」「`body[1:]` から本文」 といった約束を各自で持っている(B4, B6, B8)。
 - `original` は保持されるが、`title`/`body` の各要素が `original` のどこに対応するかの対応表はない。
 
 ### 3.3 前処理の詳細
 
-1. **行分割は `str.splitlines()`**。`\n` / `\r\n` / `\r` に加え、`\v` `\f` `\x1c`〜`\x1e` `\x85`
-   `U+2028` `U+2029` でも分割される。Git 自身は `\n` だけを行区切りとするため、
-   これらを含むメッセージでは Git と行の認識が食い違う(実測 4 章)。
-2. **シザー行**は `"{commentchar} ------------------------ >8 ------------------------"` との
-   **行全体の完全一致** で探す。インデントされたシザー行は無視する。
+1. **行分割は `str.splitlines()`**。`\n` / `\r\n` / `\r` に加え、`\v` `\f` `\x1c`〜`\x1e` `\x85` `U+2028` `U+2029`
+   でも分割される。Git 自身は `\n` だけを行区切りとするため、 これらを含むメッセージでは Git と行の認識が食い違う(実測 4
+   章)。
+2. **シザー行**は `"{commentchar} ------------------------ >8 ------------------------"` との **行全体の完全一致**
+   で探す。インデントされたシザー行は無視する。
    Git の `commit --verbose` / `cleanup=scissors` と同じ文字列である。
 3. **コメント行**は `line.startswith(commentchar)` で除去する。commit-msg フックは
    クリーンアップ前のファイルを受け取るため、この処理で Git のテンプレートコメントを除く。
-   `--commits` で既存コミットを読む場合も同じ処理が走るため、
-   `cleanup=verbatim` で `#` 始まりの行を持つコミットでは本文が欠ける。
+   `--commits` で既存コミットを読む場合も同じ処理が走るため、 `cleanup=verbatim` で `#`
+   始まりの行を持つコミットでは本文が欠ける。
 4. 先頭・末尾の空行は除去しない。先頭に空行があると title が `""` になる。
    末尾の改行は `splitlines()` の性質上、空要素を生まない。
 5. 入力の妥当性検査はなく、空文字列でも例外にならない(title=`""`, body=`[]`)。
@@ -134,16 +128,14 @@ class GitCommitMessage:
 
 - `;` などの単一文字は正しく動く。
 - Git 2.45 以降の複数文字のコメント文字列も、前置一致なので結果的に動く。
-- **`core.commentChar=auto` は未対応**。Git は `auto` のとき本文で未使用の文字を選ぶが、
-  gitlint は文字列 `"auto"` で始まる行をコメントとして除去する(実測 4 章)。
+- **`core.commentChar=auto` は未対応**。Git は `auto` のとき本文で未使用の文字を選ぶが、 gitlint は文字列 `"auto"`
+  で始まる行をコメントとして除去する(実測 4 章)。
 
 ## 4. 実測で確認した挙動
 
-既定設定 + `contrib=contrib-title-conventional-commits` で確認した
-(コメント文字は明記しない限り `#`)。
+既定設定 + `contrib=contrib-title-conventional-commits` で確認した (コメント文字は明記しない限り `#`)。
 
-- `feat(api)!: drop v1` + 本文: 違反なし。`!` は CT1 の正規表現で許容されるだけで、
-  破壊的変更として扱われない。
+- `feat(api)!: drop v1` + 本文: 違反なし。`!` は CT1 の正規表現で許容されるだけで、 破壊的変更として扱われない。
 - `Update readme`: `1: CT1` 形式不一致。ヘッダー不一致はパースエラーではなくルール違反。
 - `feat(a(b)): x ...`: `1: CT1` 形式不一致。scope は `[^)]+?` で入れ子の括弧を許さない
   (commitlint は `a(b)` を scope とする)。
@@ -156,15 +148,13 @@ class GitCommitMessage:
   先頭空行を除去しないため、実際のヘッダーが body に落ちる。
 - `#123 fix the issue` + 本文: title=`""`。issue 番号で始まる件名がコメントとして消える
   (Git のクリーンアップと同じ結果ではある)。
-- `fix: x\n# a comment\n\nbody(95 文字)`: `3: B1`。長すぎる行は元ファイルの 4 行目だが、
-  コメント除去後の番号 3 で報告される。
+- `fix: x\n# a comment\n\nbody(95 文字)`:
+  `3: B1`。長すぎる行は元ファイルの 4 行目だが、 コメント除去後の番号 3 で報告される。
 - シザー行 + 差分: シザー以降は無視。完全一致時のみ。インデント付きシザー行は本文として残る。
 - CRLF 改行: 正常。`splitlines()` が `\r\n` を吸収する。
 - 件名に `U+2028` を含む: title が分割され、後半が body の 1 行目に。Git は 1 行とみなす。
-- `feat(ui): ` + 全角 45 文字: 違反なし(len=55)。EAW 幅では 100 桁だが、
-  コードポイント数で測るため T1(72)に掛からない。
-- 件名に絵文字 2 つ: 各 1 文字として計数。サロゲートペアの問題はない
-  (UTF-16 長の commitlint とは異なる)。
+- `feat(ui): ` + 全角 45 文字: 違反なし(len=55)。EAW 幅では 100 桁だが、 コードポイント数で測るため T1(72)に掛からない。
+- 件名に絵文字 2 つ: 各 1 文字として計数。サロゲートペアの問題はない (UTF-16 長の commitlint とは異なる)。
 - `core.commentChar=auto`、本文に `auto this line ...`: その行が除去される。
   `auto` を文字列として前置一致させている。
 - `core.commentChar=;`: `;` 行が除去、`#` 行は残る。正しく追従する。
@@ -192,8 +182,8 @@ class GitCommitMessage:
 
 - `LineRule` の行番号は `_apply_line_rules` が `title=1`、`body[i]=i+2` として振る。
   元テキストの行番号ではなく **コメント除去後の配列添字** である。
-- `CommitRule` はルールごとにまちまちである。B5・B6 は常に `3`、B7・B8 は
-  `len(body)+1`(最終行の次)、CC1 は `1`、M1 は `None`。意味の統一はない。
+- `CommitRule` はルールごとにまちまちである。B5・B6 は常に `3`、B7・B8 は `len(body)+1`(最終行の次)、CC1 は `1`、M1 は
+  `None`。意味の統一はない。
 - 違反の位置は行番号のみで、列・範囲はない。`RuleViolation.content` に違反行の文字列全体を入れて
   表示しているだけである。
 
@@ -204,8 +194,7 @@ class GitCommitMessage:
 
 ### 5.4 特殊コミットの判定
 
-`is_merge_commit` などは title の前置一致 (`"Merge"`, `"fixup!"`, `"squash!"`, `"amend!"`,
-`"Revert"`)で判定する。
+`is_merge_commit` などは title の前置一致 (`"Merge"`, `"fixup!"`, `"squash!"`, `"amend!"`, `"Revert"`)で判定する。
 ローカルリポジトリから読む `LocalGitCommit` だけは親コミット数でマージを判定し直す。
 判定は lint エンジンで行われ、該当すれば全ルールを飛ばす。
 
@@ -219,8 +208,8 @@ URL 免除のような例外はなく、必要なら `ignore-body-lines` で行�
 ### 利点
 
 - **極端に単純**: パーサーは 15 行で、挙動を誤解する余地がほとんどない。
-- **Git との整合を意識した前処理**: `core.commentChar` を git から読み、
-  シザー行も Git の文字列に合わせている(`auto` を除く)。
+- **Git との整合を意識した前処理**: `core.commentChar` を git から読み、 シザー行も Git の文字列に合わせている(`auto`
+  を除く)。
 - **寛容**: どんな入力でも title/body を返し、判断はすべてルールに委ねる。
 - **長さ計測がコードポイント単位**: UTF-16 長の commitlint より直感に近い(ただし表示幅ではない)。
 - **ルール拡張の敷居が低い**: 行単位・コミット単位のルールを Python クラスで足せる。
@@ -228,17 +217,17 @@ URL 免除のような例外はなく、必要なら `ignore-body-lines` で行�
 ### 欠点
 
 - **構造が浅すぎる**: footer、トレーラー、段落、ヘッダー内部の構造がない。Conventional Commits
-  を検査するには、各ルールが title や body を独自の正規表現で再解析する必要があり、
-  CT1 と CC1 は実際にそうしている。
-- **位置情報が不正確**: コメント行の除去と I3 による書き換えで、報告される行番号が
-  元ファイルとずれる。CommitRule の行番号は慣習的な固定値で、存在しない行を指すこともある。
+  を検査するには、各ルールが title や body を独自の正規表現で再解析する必要があり、 CT1 と CC1 は実際にそうしている。
+- **位置情報が不正確**: コメント行の除去と I3 による書き換えで、報告される行番号が 元ファイルとずれる。CommitRule
+  の行番号は慣習的な固定値で、存在しない行を指すこともある。
   エディタ連携には使えない。
 - **行分割が Git と異なる**: `splitlines()` は Unicode の行区切りでも分割する。
 - **パースが git プロセスに依存する**: コメント文字の取得で `git config` を呼ぶため、純粋関数として
   テストしにくい(テストではモックしている)。
 - **パース結果が可変**: 設定ルールが body を書き換えるため、ルールの実行順に結果が依存する。
-- **Conventional Commits 検査が弱い**: CT1 の正規表現は type に任意の文字(空白含む)を許し、
-  scope の入れ子を許さず、`!` や footer の `BREAKING CHANGE` を区別しない。
+- **Conventional Commits 検査が弱い**:
+  CT1 の正規表現は type に任意の文字(空白含む)を許し、 scope の入れ子を許さず、`!` や footer の `BREAKING CHANGE`
+  を区別しない。
 - **保守状況**: 2023 年以降、機能開発が止まっている。
 
 ## 7. commitlint との比較
@@ -246,12 +235,11 @@ URL 免除のような例外はなく、必要なら `ignore-body-lines` で行�
 commitlint は `conventional-commits-parser` を用いる。
 
 - **パーサーの規模**: commitlint は状態機械 466 行 + 正規表現生成。gitlint は 15 行。
-- **出力**: commitlint は header / type / scope / subject / body / footer / notes / references
-  ほか。gitlint は title / body(行配列)。
+- **出力**: commitlint は header / type / scope / subject / body / footer / notes / references ほか。gitlint は title /
+  body(行配列)。
 - **Conventional Commits の知識**: commitlint はパーサープリセット(正規表現)で注入。
   gitlint は contrib ルール CT1 の正規表現のみ。
-- **footer 判定**: commitlint は footer トークン行で一方向遷移
-  (本文中の `Note:` で誤遷移)。gitlint は footer 概念なし。
+- **footer 判定**: commitlint は footer トークン行で一方向遷移 (本文中の `Note:` で誤遷移)。gitlint は footer 概念なし。
 - **空行の扱い**: commitlint は区切りとして使わず、`body-leading-blank` が `raw` を再分割。
   gitlint は body の要素 `""` として残し、B4 が `body[0]` を見る。
 - **位置情報**: commitlint はなし。gitlint は行番号のみ(除去後の番号でずれる)。
@@ -266,8 +254,7 @@ commitlint は「構造は豊富だが位置がない」、gitlint は「構造�
 
 ## 8. Rust での再実装に向けた示唆
 
-commit-msg-lint(Rust、EAW 行長、CLI/LSP 両対応)の観点で、
-commitlint 調査の結論に追加・補強する点を整理する。
+commit-msg-lint(Rust、EAW 行長、CLI/LSP 両対応)の観点で、 commitlint 調査の結論に追加・補強する点を整理する。
 
 **引き継ぐ価値がある点**
 
@@ -275,39 +262,38 @@ commitlint 調査の結論に追加・補強する点を整理する。
   (本文に現れない候補文字を選ぶ)で解決し、複数文字のコメント文字列(`core.commentString`)も扱う。
   git プロセスの起動はパーサーの外で行い、パーサーにはコメント文字列を値として渡す。
 - **シザー行の完全一致判定**。インデント付きは本文扱いという Git の挙動に合わせる。
-- **ヘッダー直後の空行欠落をパース失敗にしない**。gitlint の B4 のように、
-  ルールが「2 行目が空でない」を診断する形がよい。
+- **ヘッダー直後の空行欠落をパース失敗にしない**。gitlint の B4 のように、 ルールが「2
+  行目が空でない」を診断する形がよい。
 - **title(ヘッダー行)単位のルールと body 行単位のルールを分ける** 適用モデル。
-  行単位ルールにエンジンが位置を付与する仕組みは、行番号ではなくバイト範囲に拡張すれば
-  LSP にそのまま使える。
+  行単位ルールにエンジンが位置を付与する仕組みは、行番号ではなくバイト範囲に拡張すれば LSP にそのまま使える。
 
 **避けるべき点**
 
 - **行を除去してから番号を振る**: gitlint の行番号ずれはこれが原因である。コメント行・シザー以降は
   トリビアとして木に残し、各ノードが元テキスト上の範囲を持つようにする。
-- **`str.splitlines()` 相当の行分割**: Rust の `str::lines()` は `\n` と `\r\n` のみで分割するので
-  Git と整合する。`U+2028` などは行内文字として扱い、必要なら別のルールで警告する。
-- **先頭空行をそのままヘッダー扱いにする**: Git はクリーンアップで先頭空行を除くため、commit-msg
+- **`str.splitlines()` 相当の行分割**:
+  Rust の `str::lines()` は `\n` と `\r\n` のみで分割するので Git と整合する。`U+2028`
+  などは行内文字として扱い、必要なら別のルールで警告する。
+- **先頭空行をそのままヘッダー扱いにする**:
+  Git はクリーンアップで先頭空行を除くため、commit-msg
   フック入力では先頭空行をスキップしてヘッダーを探す(スキップした空行はトリビアとして保持する)。
-- **パース結果をルールが書き換える設計**: 行の除外(gitlint の I3 相当)は、パース結果を変えずに
-  「このルールの対象から外す」フィルタとして実装する。
-- **CommitRule が行番号を慣習値で返す設計**: コミット全体の違反でも、診断を出す範囲(ヘッダー、
-  body 全体、トレーラーブロック、ファイル先頭など)を明示的に選ばせる。
-- **Conventional Commits を title の正規表現 1 本で検査する方式**: type に空白を含めてしまう、
-  scope の入れ子を区別できない、といった CT1 の問題は、ヘッダーの字句解析で避けられる。
+- **パース結果をルールが書き換える設計**:
+  行の除外(gitlint の I3 相当)は、パース結果を変えずに 「このルールの対象から外す」フィルタとして実装する。
+- **CommitRule が行番号を慣習値で返す設計**: コミット全体の違反でも、診断を出す範囲(ヘッダー、 body
+  全体、トレーラーブロック、ファイル先頭など)を明示的に選ばせる。
+- **Conventional Commits を title の正規表現 1 本で検査する方式**:
+  type に空白を含めてしまう、 scope の入れ子を区別できない、といった CT1 の問題は、ヘッダーの字句解析で避けられる。
   誤りの種類ごとに範囲付きの診断を出せるようにする。
 
 **長さ計測について**
 
-gitlint はコードポイント数、commitlint は UTF-16 長で、どちらも表示幅ではない。commit-msg-lint の
-EAW 幅計測は両者に対する明確な差別化点になる。比較のため、計測関数を「コードポイント数」
-「EAW 幅(A を 1 または 2)」で切り替えられるようにしておくと、
-既存ツールからの移行時に同じ基準での比較もできる。
+gitlint はコードポイント数、commitlint は UTF-16 長で、どちらも表示幅ではない。commit-msg-lint の EAW
+幅計測は両者に対する明確な差別化点になる。比較のため、計測関数を「コードポイント数」 「EAW 幅(A を 1 または
+2)」で切り替えられるようにしておくと、 既存ツールからの移行時に同じ基準での比較もできる。
 
 ## 9. 参照したソース
 
-- `gitlint-core/gitlint/git.py`(`GitContext`, `GitCommitMessage.from_full_message`,
-  `git_commentchar`, `GitCommit` 系)
+- `gitlint-core/gitlint/git.py`(`GitContext`, `GitCommitMessage.from_full_message`, `git_commentchar`, `GitCommit` 系)
 - `gitlint-core/gitlint/lint.py`(`GitLinter`, `_apply_line_rules`)
 - `gitlint-core/gitlint/rules.py`(T1〜T8, B1〜B8, M1, I1〜I4)
 - `gitlint-core/gitlint/contrib/rules/conventional_commit.py`(CT1)

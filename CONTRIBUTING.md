@@ -1,7 +1,7 @@
 # Contributing
 
-This repository validates a Rust CLI and Markdown documents. For agent-specific workflows, see
-[AGENTS.md](AGENTS.md), which is the authoritative guide.
+This repository validates a Rust CLI and Markdown documents.
+For agent-specific workflows, see [AGENTS.md](AGENTS.md), which is the authoritative guide.
 
 ## Required tools
 
@@ -9,8 +9,8 @@ This repository validates a Rust CLI and Markdown documents. For agent-specific 
 - Python 3
 - pre-commit 4.4.0 or later, or a compatible current version of prek
 
-Install either pre-commit or prek as your hook runner. Use the installation method appropriate for
-your environment, and make sure you have the latest release.
+Install either pre-commit or prek as your hook runner.
+Use the installation method appropriate for your environment, and make sure you have the latest release.
 
 ```sh
 python -m pip install --user --upgrade pre-commit
@@ -55,11 +55,11 @@ pre-commit run --all-files
 prek run --all-files
 ```
 
-The schema hook always runs without filenames. If the generated schema differs, the hook updates
-the file and fails so that you can review it. It also fails if the file is missing, deleted, or
-untracked, even if an untracked file already has the expected content. Review the schema, stage it
-with `git add site/commit-msg-lint.schema.json`, and rerun the checks. If generation fails, the
-existing file is preserved; fix the reported error and rerun the hook.
+The schema hook always runs without filenames.
+If the generated schema differs, the hook updates the file and fails so that you can review it.
+It also fails if the file is missing, deleted, or untracked, even if an untracked file already has the expected content.
+Review the schema, stage it with `git add site/commit-msg-lint.schema.json`, and rerun the checks.
+If generation fails, the existing file is preserved; fix the reported error and rerun the hook.
 
 ## Web demo
 
@@ -78,7 +78,8 @@ cd site
 python -m http.server 8000
 ```
 
-Open <http://localhost:8000/> in a browser. The generated `site/pkg/` directory is ignored by Git.
+Open <http://localhost:8000/> in a browser.
+The generated `site/pkg/` directory is ignored by Git.
 
 Run the focused Web UI tests with Node.js (no additional packages are needed):
 
@@ -86,8 +87,8 @@ Run the focused Web UI tests with Node.js (no additional packages are needed):
 node --test tests/site-ui.test.cjs
 ```
 
-These tests use a simulated DOM and WASM API. To also exercise the built WebAssembly module with
-that simulated DOM, run:
+These tests use a simulated DOM and WASM API.
+To also exercise the built WebAssembly module with that simulated DOM, run:
 
 ```sh
 wasm-pack build web --target web --dev --out-dir /tmp/commit-msg-lint-web-pkg
@@ -97,31 +98,35 @@ WASM_PKG_DIR=/tmp/commit-msg-lint-web-pkg node --test web/tests/site-wasm.test.c
 Preview the built demo in a browser to check the actual browser integration.
 
 The [Pages workflow](.github/workflows/pages.yml) builds and deploys the demo on pushes to `main`
-and can also be run manually. The repository's GitHub Pages source must be set to GitHub Actions.
+and can also be run manually.
+The repository's GitHub Pages source must be set to GitHub Actions.
 
 ## Markdown documents
 
-Write user-facing documentation for developers familiar with Git and the command line. Avoid
-explaining basic concepts unnecessarily, but explain this tool's behavior, limitations, and
-important differences from Git. Use clear, concise language without omitting important conditions.
+Write user-facing documentation for developers familiar with Git and the command line.
+Avoid explaining basic concepts unnecessarily, but explain this tool's behavior, limitations,
+and important differences from Git.
+Use clear, concise language without omitting important conditions.
 
-The user-facing references describe the current implementation. When changing CLI behavior,
-configuration, or Rules, update the relevant documents and examples alongside the code and tests.
-When updating the `unicode-width` crate or Unicode data, update the documented versions and
-conformance tests, and describe the change in the release notes.
+The user-facing references describe the current implementation.
+When changing CLI behavior, configuration, or Rules,
+update the relevant documents and examples alongside the code and tests.
+When updating the `unicode-width` crate or Unicode data, update the documented versions and conformance tests,
+and describe the change in the release notes.
 
-The design documents under `docs/design/` describe the current implementation. When changing the
-implementation they cover, update them in the same change as the code.
+The design documents under `docs/design/` describe the current implementation.
+When changing the implementation they cover, update them in the same change as the code.
 
 Focus on behavior and design decisions rather than implementation names.
 End with a short “Related files” list of key navigation starting points, not an exhaustive inventory.
 Use public interface names when needed.
 
-Tracked Markdown files are checked with rumdl using `.rumdl.toml`. The line-length rule uses a
-limit of 120 display columns, with exceptions for some long lines. The CJK spacing rule checks for
-spaces between CJK text and adjacent ASCII letters or digits. It also checks the outside of links
-and inline code, even when their text is Japanese; use `<!-- rumdl-disable-line MD089 -->` for such
-cases rather than adding unnecessary spaces. Run all checks through your hook runner:
+Tracked Markdown files are checked with rumdl using `.rumdl.toml`.
+The line-length rule uses a limit of 120 display columns, with exceptions for some long lines.
+The CJK spacing rule checks for spaces between CJK text and adjacent ASCII letters or digits.
+It also checks the outside of links and inline code, even when their text is Japanese;
+use `<!-- rumdl-disable-line MD089 -->` for such cases rather than adding unnecessary spaces.
+Run all checks through your hook runner:
 
 ```sh
 pre-commit run --all-files
@@ -129,8 +134,8 @@ pre-commit run --all-files
 prek run --all-files
 ```
 
-The Markdown hook does not modify files; the configuration schema hook may update its generated
-file as described above. To check or fix specific Markdown files directly, install rumdl separately:
+The Markdown hook does not modify files; the configuration schema hook may update its generated file as described above.
+To check or fix specific Markdown files directly, install rumdl separately:
 
 ```sh
 cargo install --locked rumdl --version 0.3.5
@@ -138,8 +143,9 @@ rumdl check README.md docs/references/cli.md
 rumdl check --fix README.md docs/references/cli.md
 ```
 
-The hook installs its own copy, so a separate installation is optional. Review the diff after fixing
-and address any remaining diagnostics by hand, preserving the Markdown structure and meaning.
+The hook installs its own copy, so a separate installation is optional.
+Review the diff after fixing and address any remaining diagnostics by hand,
+preserving the Markdown structure and meaning.
 
 ## Git hooks
 
@@ -151,40 +157,43 @@ pre-commit install --hook-type pre-commit --hook-type commit-msg
 prek install --hook-type pre-commit --hook-type commit-msg
 ```
 
-The `commit-msg` hook runs this repository's `commit-msg-lint` with `cargo run --locked`. A commit
-fails if the message has errors. Warnings alone do not cause failure.
+The `commit-msg` hook runs this repository's `commit-msg-lint` with `cargo run --locked`.
+A commit fails if the message has errors.
+Warnings alone do not cause failure.
 
 ## Releases
 
 1. Prepare a release change:
-   - Update the CLI version in `Cargo.toml` and the non-published Web package version in
-     `web/Cargo.toml`. Run `cargo check --workspace` to update `Cargo.lock` and review the diff.
-   - Move the relevant `CHANGELOG.md` entries from Unreleased to a dated release section. Review
-     the changes since the previous release for user-visible additions, fixes, and behavior changes,
-     and update the comparison links. Keep an Unreleased section for future changes.
-2. Run the checks described above, including `cargo test --locked --workspace` and
-   `pre-commit run --all-files` (or `prek run --all-files`). Confirm that
-   `cargo run --locked -- --version` prints the new CLI version.
-3. Merge the release change into `main` and wait for the Test workflow to pass on the exact commit
-   to be released. The release workflow does not wait for tests.
-4. Create an annotated tag without a `v` prefix, matching the version, and push it. Replace the
-   version and commit below with the release version and verified commit:
+   - Update the CLI version in `Cargo.toml` and the non-published Web package version in `web/Cargo.toml`.
+     Run `cargo check --workspace` to update `Cargo.lock` and review the diff.
+   - Move the relevant `CHANGELOG.md` entries from Unreleased to a dated release section.
+     Review the changes since the previous release for user-visible additions, fixes, and behavior changes,
+     and update the comparison links.
+     Keep an Unreleased section for future changes.
+2. Run the checks described above, including `cargo test --locked --workspace` and `pre-commit run --all-files`
+   (or `prek run --all-files`).
+   Confirm that `cargo run --locked -- --version` prints the new CLI version.
+3. Merge the release change into `main` and wait for the Test workflow to pass on the exact commit to be released.
+   The release workflow does not wait for tests.
+4. Create an annotated tag without a `v` prefix, matching the version, and push it.
+   Replace the version and commit below with the release version and verified commit:
 
    ```sh
    git tag -a 0.0.2 <verified-commit> -m "Release 0.0.2"
    git push origin 0.0.2
    ```
 
-5. Check that the [release workflow](.github/workflows/release.yml) succeeded and that the GitHub
-   Release points to the intended tag. The workflow generates release notes from GitHub, not from
-   `CHANGELOG.md`; review the notes against the changelog and edit them if needed. Verify that the
-   pre-commit hook can be installed using the new tag.
+5. Check that the [release workflow](.github/workflows/release.yml) succeeded and
+   that the GitHub Release points to the intended tag.
+   The workflow generates release notes from GitHub, not from `CHANGELOG.md`;
+   review the notes against the changelog and edit them if needed.
+   Verify that the pre-commit hook can be installed using the new tag.
 
-The workflow runs on tag pushes and does not publish packages or attach build artifacts. Tags pushed
-before the workflow is available do not trigger it retroactively. The Web demo and configuration
-schema on GitHub Pages track `main`, not the release tag.
+The workflow runs on tag pushes and does not publish packages or attach build artifacts.
+Tags pushed before the workflow is available do not trigger it retroactively.
+The Web demo and configuration schema on GitHub Pages track `main`, not the release tag.
 
 ## Updating rumdl
 
-When updating rumdl, update the hook release and the version in this document together. Run the
-checks on all Markdown files before and after the update.
+When updating rumdl, update the hook release and the version in this document together.
+Run the checks on all Markdown files before and after the update.

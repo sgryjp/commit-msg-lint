@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Lint a Git commit or explicit commit range with `--commits`. Messages use Git's UTF-8 display
-  conversion, and shallow repositories are rejected to avoid potentially incomplete history.
+- Lint a Git commit or explicit commit range with `--commits`.
+  Messages use Git's UTF-8 display conversion,
+  and shallow repositories are rejected to avoid potentially incomplete history.
 
 ### Changed
 
@@ -23,8 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Configurable ignores for recognized Git- and hosting-service-generated merge, revert, and
-  autosquash messages, with custom Header patterns; matched messages skip all lint Rules.
+- Configurable ignores for recognized Git- and hosting-service-generated merge, revert, and autosquash messages,
+  with custom Header patterns; matched messages skip all lint Rules.
 - GitHub Releases are created automatically when a version tag is pushed.
 - Published a pre-commit hook for linting commit messages, including successful-commit warnings.
 

@@ -17,21 +17,23 @@ Use an object named for the Rule ID inside `rules` to override a built-in Rule:
 }
 ```
 
-- `enabled` is a boolean. A disabled Rule produces no diagnostics.
-- `severity` is either `"warning"` or `"error"`. Warnings normally leave the exit code at `0`;
-  errors result in exit code `1`. With `--strict`, warnings also result in exit code `1` without
-  changing their reported severity.
-- `thresholds` is supported only by `header-max-width`, `body-max-width`, and
-  `footer-max-width`; see [width thresholds](#width-thresholds).
+- `enabled` is a boolean.
+  A disabled Rule produces no diagnostics.
+- `severity` is either `"warning"` or `"error"`.
+  Warnings normally leave the exit code at `0`; errors result in exit code `1`.
+  With `--strict`, warnings also result in exit code `1` without changing their reported severity.
+- `thresholds` is supported only by `header-max-width`, `body-max-width`, and `footer-max-width`;
+  see [width thresholds](#width-thresholds).
 
-Unspecified Rule settings retain their defaults. Rule configuration is validated even for a
-disabled Rule. Header component Rules (`type-enum`, `type-case`, `scope-required`, `scope-enum`,
-`subject-empty`, and `subject-full-stop`) run only when the Header can be parsed.
+Unspecified Rule settings retain their defaults.
+Rule configuration is validated even for a disabled Rule.
+Header component Rules (`type-enum`, `type-case`, `scope-required`, `scope-enum`, `subject-empty`,
+and `subject-full-stop`) run only when the Header can be parsed.
 
 ## Width thresholds
 
-A width Rule's `thresholds` array replaces its default thresholds. Each entry must have an integer
-`limit` and a `severity`:
+A width Rule's `thresholds` array replaces its default thresholds.
+Each entry must have an integer `limit` and a `severity`:
 
 ```jsonc
 {
@@ -47,15 +49,18 @@ A width Rule's `thresholds` array replaces its default thresholds. Each entry mu
 }
 ```
 
-Limits are non-negative and must be in strictly increasing order. The array must not be empty.
-Severities must stay the same or increase from `warning` to `error` as limits increase. A line
-violates a threshold only when its width is greater than its limit. When multiple thresholds are
-exceeded, the Rule reports one diagnostic using the severity of the highest exceeded threshold.
+Limits are non-negative and must be in strictly increasing order.
+The array must not be empty.
+Severities must stay the same or increase from `warning` to `error` as limits increase.
+A line violates a threshold only when its width is greater than its limit.
+When multiple thresholds are exceeded,
+the Rule reports one diagnostic using the severity of the highest exceeded threshold.
 
-`header-max-width` must use `thresholds` to change severity; it does not accept a Rule-level
-`severity`. `body-max-width` and `footer-max-width` also accept a Rule-level `severity`, which
-changes the severity of their default thresholds. A Rule object cannot specify both `severity` and
-`thresholds`. Other Rules do not accept `thresholds`.
+`header-max-width` must use `thresholds` to change severity; it does not accept a Rule-level `severity`.
+`body-max-width` and `footer-max-width` also accept a Rule-level `severity`,
+which changes the severity of their default thresholds.
+A Rule object cannot specify both `severity` and `thresholds`.
+Other Rules do not accept `thresholds`.
 
 ## Built-in Rules
 

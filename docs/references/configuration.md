@@ -1,8 +1,8 @@
 # Configuration reference
 
-`commit-msg-lint` uses JSONC to override its built-in configuration. Unspecified settings retain
-their built-in defaults; a configuration file does not replace the entire profile. The CLI and Web
-demo use the same configuration format; an empty configuration in the Web demo uses the defaults.
+`commit-msg-lint` uses JSONC to override its built-in configuration.
+Unspecified settings retain their built-in defaults; a configuration file does not replace the entire profile.
+The CLI and Web demo use the same configuration format; an empty configuration in the Web demo uses the defaults.
 
 ## Generating a configuration file
 
@@ -12,62 +12,67 @@ At the Git repository root, generate an editable configuration from the built-in
 commit-msg-lint --print-default-config > commit-msg-lint.jsonc
 ```
 
-Shell redirection overwrites an existing `commit-msg-lint.jsonc`. The output is editable,
-pretty-printed JSON without comments or trailing commas. It includes `$schema` metadata pointing to
-the latest public schema. The Web demo's generated default configuration includes the same
-metadata. Customize the generated file as needed.
+Shell redirection overwrites an existing `commit-msg-lint.jsonc`.
+The output is editable, pretty-printed JSON without comments or trailing commas.
+It includes `$schema` metadata pointing to the latest public schema.
+The Web demo's generated default configuration includes the same metadata.
+Customize the generated file as needed.
 
 ## Editor schema and compatibility
 
-The optional `$schema` key associates a configuration with an editor schema. It must be a non-null
-string; the CLI and Web demo ignore it and do not fetch its URL. Existing configurations without it
-remain valid. The generated defaults point to:
+The optional `$schema` key associates a configuration with an editor schema.
+It must be a non-null string; the CLI and Web demo ignore it and do not fetch its URL.
+Existing configurations without it remain valid.
+The generated defaults point to:
 
 <https://sgryjp.github.io/commit-msg-lint/commit-msg-lint.schema.json>
 
-This Draft-07 schema tracks `main`, not a particular CLI release, and may not match an installed
-CLI. To generate a schema matching the installed CLI instead, use the standalone command:
+This Draft-07 schema tracks `main`, not a particular CLI release, and may not match an installed CLI.
+To generate a schema matching the installed CLI instead, use the standalone command:
 
 ```sh
 commit-msg-lint --print-config-schema > commit-msg-lint.schema.json
 ```
 
-Shell redirection overwrites the destination. Associate the generated schema with the configuration
-in your editor to use it instead of the public schema. The CLI is pre-1.0.0 and its configuration
-schema may change. The required `"version": 1` identifies the current format; it does not promise a
-stable specification.
+Shell redirection overwrites the destination.
+Associate the generated schema with the configuration in your editor to use it instead of the public schema.
+The CLI is pre-1.0.0 and its configuration schema may change.
+The required `"version": 1` identifies the current format; it does not promise a stable specification.
 
-The schema includes VS Code's `allowTrailingCommas: true` annotation to avoid trailing-comma
-warnings when editing JSONC. It is a VS Code extension, not a standard JSON Schema validation
-keyword; other tools may ignore it.
-Schema validators may require JSON rather than JSONC. Schema validation also cannot catch every
-configuration error, such as duplicate keys or threshold limits and severities that are not in
-the required order. The configuration parser remains authoritative for JSONC grammar and all
-configuration rules. Schema `default` annotations are informational and do not apply defaults;
+The schema includes VS Code's `allowTrailingCommas: true` annotation to avoid trailing-comma warnings
+when editing JSONC.
+It is a VS Code extension, not a standard JSON Schema validation keyword; other tools may ignore it.
+Schema validators may require JSON rather than JSONC.
+Schema validation also cannot catch every configuration error,
+such as duplicate keys or threshold limits and severities that are not in the required order.
+The configuration parser remains authoritative for JSONC grammar and all configuration rules.
+Schema `default` annotations are informational and do not apply defaults;
 the parser applies the built-in defaults for omitted settings.
 
 ## Finding a configuration file
 
-Use `--config <path>` to select a file explicitly. The path is relative to the current working
-directory unless it is absolute. An explicit path is used instead of automatic discovery and must
-refer to a readable UTF-8 file. Its contents are parsed as JSONC regardless of the file extension.
+Use `--config <path>` to select a file explicitly.
+The path is relative to the current working directory unless it is absolute.
+An explicit path is used instead of automatic discovery and must refer to a readable UTF-8 file.
+Its contents are parsed as JSONC regardless of the file extension.
 
-Without `--config`, the CLI uses Git to find the root of the repository containing the current
-working directory and looks only for `commit-msg-lint.jsonc` at that root. Files in subdirectories
-are not searched. If the file is absent or the current directory is outside a Git repository, the
-built-in defaults are used. Other discovery failures, including failure to run Git, are errors.
+Without `--config`, the CLI uses Git to find the root of the repository containing the current working directory
+and looks only for `commit-msg-lint.jsonc` at that root.
+Files in subdirectories are not searched.
+If the file is absent or the current directory is outside a Git repository, the built-in defaults are used.
+Other discovery failures, including failure to run Git, are errors.
 
-JSONC accepts JSON with `//` line comments, `/* ... */` block comments, and trailing commas in
-objects and arrays. JSON5 extensions such as unquoted keys and single-quoted strings are not
-supported. Unknown or duplicate object keys, including Rule IDs, and explicit `null` values are
-rejected; omit optional fields to retain their defaults instead. Invalid JSONC, an unreadable file,
-and invalid values or combinations are configuration errors. They do not fall back to defaults.
+JSONC accepts JSON with `//` line comments, `/* ... */` block comments, and trailing commas in objects and arrays.
+JSON5 extensions such as unquoted keys and single-quoted strings are not supported.
+Unknown or duplicate object keys, including Rule IDs, and explicit `null` values are rejected;
+omit optional fields to retain their defaults instead.
+Invalid JSONC, an unreadable file, and invalid values or combinations are configuration errors.
+They do not fall back to defaults.
 Configuration errors exit with code `2`.
 
-The [CLI's comment and scissors filtering controls](cli.md#message-filtering) are independent
-per-invocation environment variables, not settings in the shared JSONC configuration. Explicit
-`--config` bypasses configuration discovery, not necessarily the separate Git lookup for the
-comment prefix.
+The [CLI's comment and scissors filtering controls](cli.md#message-filtering) are independent per-invocation environment
+variables, not settings in the shared JSONC configuration.
+Explicit `--config` bypasses configuration discovery, not necessarily the separate Git lookup for the comment prefix.
 
 ## Example
 
@@ -98,8 +103,9 @@ comment prefix.
 }
 ```
 
-The only required key is the top-level integer `version`, which must be `1`. All other objects and
-keys are optional. The minimal configuration file is:
+The only required key is the top-level integer `version`, which must be `1`.
+All other objects and keys are optional.
+The minimal configuration file is:
 
 ```json
 { "version": 1 }
@@ -107,10 +113,10 @@ keys are optional. The minimal configuration file is:
 
 ## Ignored messages
 
-The optional `ignore` object controls which messages bypass **all** Lint Rules. By default,
-`merge`, `revert`, and `autosquash` are each `true`, and `header-patterns` is an empty array.
-Each group can be disabled independently. Custom patterns are additive, even when every built-in
-pattern is disabled:
+The optional `ignore` object controls which messages bypass **all** Lint Rules.
+By default, `merge`, `revert`, and `autosquash` are each `true`, and `header-patterns` is an empty array.
+Each group can be disabled independently.
+Custom patterns are additive, even when every built-in pattern is disabled:
 
 ```jsonc
 {
@@ -124,68 +130,75 @@ pattern is disabled:
 }
 ```
 
-Built-in patterns are case-sensitive, use literal ASCII spaces, and match the beginning of the
-first Header. They do not require the rest of the Header to end at the pattern boundary. In the
-following list, `.*` means zero or more characters:
+Built-in patterns are case-sensitive, use literal ASCII spaces, and match the beginning of the first Header.
+They do not require the rest of the Header to end at the pattern boundary.
+In the following list, `.*` means zero or more characters:
 
 - `autosquash`: `^fixup! `, `^amend! `, `^squash! `.
-- `merge`: `^Merge branch `, `^Merge tag `, `^Merge remote-tracking branch `,
-  `^Merge pull request `, `^Merge .* into .*`, `^Merged .* (in|into) .*`, `^Merged PR .*: .*`,
-  `^Automatic merge`, and `^Auto-merged .* into .*`.
+- `merge`: `^Merge branch `, `^Merge tag `, `^Merge remote-tracking branch `, `^Merge pull request `,
+  `^Merge .* into .*`, `^Merged .* (in|into) .*`, `^Merged PR .*: .*`, `^Automatic merge`,
+  and `^Auto-merged .* into .*`.
 - `revert`: `^(Revert|Reapply|revert|reapply) `.
 
-An autosquash target can be empty, non-Conventional, or contain another prefix. The separating
-space is required: `fixup!invalid` is not ignored. `revert: ...` is a Conventional Header, not a
-built-in revert match. A merge-like Body line alone does not cause an ignore.
+An autosquash target can be empty, non-Conventional, or contain another prefix.
+The separating space is required: `fixup!invalid` is not ignored.
+`revert: ...` is a Conventional Header, not a built-in revert match.
+A merge-like Body line alone does not cause an ignore.
 
-`header-patterns` is an array of nonempty strings using `regex-lite` syntax. Each pattern searches
-only the first Header and may match a substring; use `^` and `$` to anchor it. Unicode literals are
-supported, but Unicode character classes are not: `\w`, `\s`, and `\d` use ASCII definitions.
-Look-around and backreferences are unsupported. Empty or invalid patterns are configuration
-errors, even if another ignore matches; a valid pattern such as `.*` may match every Header.
+`header-patterns` is an array of nonempty strings using `regex-lite` syntax.
+Each pattern searches only the first Header and may match a substring; use `^` and `$` to anchor it.
+Unicode literals are supported, but Unicode character classes are not: `\w`, `\s`, and `\d` use ASCII definitions.
+Look-around and backreferences are unsupported.
+Empty or invalid patterns are configuration errors, even if another ignore matches;
+a valid pattern such as `.*` may match every Header.
 The editor schema cannot validate all regex syntax; configuration parsing remains authoritative.
 
-Matching is based on text, not provenance: manually written messages can match, and Git or hosting
-service messages may not. In particular, GitLab custom merge templates cannot all be recognized from
-text alone; configure a pattern if needed. No autosquash target or `amend!` replacement message is
-validated. A match silently excludes the entire message, including Body, Footer, width, and control
-characters: no warnings or errors are produced, even with `--strict`. This trades universal width
-and severity enforcement for usable generated-message workflows. Nonmatching messages retain all
-configured Rules and severities. The CLI applies this policy after its usual filtering for standard
-input and `--edit`; history input applies it to Git's message output without editor filtering. The
-library and Web demo apply it to their unfiltered input.
+Matching is based on text, not provenance: manually written messages can match,
+and Git or hosting service messages may not.
+In particular, GitLab custom merge templates cannot all be recognized from text alone; configure a pattern if needed.
+No autosquash target or `amend!` replacement message is validated.
+A match silently excludes the entire message, including Body, Footer, width, and control characters:
+no warnings or errors are produced, even with `--strict`.
+This trades universal width and severity enforcement for usable generated-message workflows.
+Nonmatching messages retain all configured Rules and severities.
+The CLI applies this policy after its usual filtering for standard input and `--edit`;
+history input applies it to Git's message output without editor filtering.
+The library and Web demo apply it to their unfiltered input.
 
 ## Conventional Commit settings
 
 The optional `conventional` object contains:
 
-- `types`: An array of strings that replaces the default allowed Type list. The default is
-  `["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"]`.
-  The `type-enum` Rule compares Types using ASCII case-insensitive matching. The separate
-  `type-case` Rule enforces lowercase. An empty array is invalid while `type-enum` is enabled.
-- `scope-required`: A boolean, defaulting to `false`. When `true`, it enables the
-  `scope-required` Rule.
-- `allowed-scopes`: An array of strings. By default it is unspecified and Scopes are unrestricted.
+- `types`: An array of strings that replaces the default allowed Type list.
+  The default is `["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"]`.
+  The `type-enum` Rule compares Types using ASCII case-insensitive matching.
+  The separate `type-case` Rule enforces lowercase.
+  An empty array is invalid while `type-enum` is enabled.
+- `scope-required`: A boolean, defaulting to `false`.
+  When `true`, it enables the `scope-required` Rule.
+- `allowed-scopes`: An array of strings.
+  By default it is unspecified and Scopes are unrestricted.
   Setting it enables the `scope-enum` Rule, which compares Scopes exactly and case-sensitively.
-  An empty array permits no Scope. `"scope-required": true` cannot be combined with an empty
-  `allowed-scopes` array, even if a Rule override disables either Rule.
+  An empty array permits no Scope.
+  `"scope-required": true` cannot be combined with an empty `allowed-scopes` array,
+  even if a Rule override disables either Rule.
 
-Rule-level `enabled` settings are applied after these settings, so they can override the Rule
-states implied by `scope-required` and `allowed-scopes`. Enabling `scope-enum` explicitly requires
-`allowed-scopes` to be specified, including when the array is empty.
+Rule-level `enabled` settings are applied after these settings,
+so they can override the Rule states implied by `scope-required` and `allowed-scopes`.
+Enabling `scope-enum` explicitly requires `allowed-scopes` to be specified, including when the array is empty.
 
 ## Display width settings
 
 The optional `display-width` object has one key:
 
-- `ambiguous-width`: Either `1` (the default) or `2`. This selects the normal or CJK width
-  calculation, respectively, for characters with ambiguous display width.
+- `ambiguous-width`: Either `1` (the default) or `2`.
+  This selects the normal or CJK width calculation, respectively, for characters with ambiguous display width.
 
-Width Rules measure Display Columns rather than bytes or characters. The implementation uses
-`unicode-width` 0.2.2 with Unicode 17.0.0 data.
+Width Rules measure Display Columns rather than bytes or characters.
+The implementation uses `unicode-width` 0.2.2 with Unicode 17.0.0 data.
 
 ## Rule settings
 
-The optional `rules` object overrides individual built-in Rules. See the
-[Lint Rules reference](lint-rules.md) for Rule defaults, severity overrides, and width thresholds.
+The optional `rules` object overrides individual built-in Rules.
+See the [Lint Rules reference](lint-rules.md) for Rule defaults, severity overrides, and width thresholds.
 For message structure and detailed Rule behavior, see the [message format reference](message-format.md).

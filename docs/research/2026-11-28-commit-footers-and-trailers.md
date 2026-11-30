@@ -2,10 +2,9 @@
 
 **調査日:** 2026-11-28
 
-公式仕様、ツールの公式文書・ソース、プロジェクトのガイド、公開コミットを対象に
-Conventional Commits の Footer と Git trailer の実例を調査した。
-Web の調査には `ketch` を使い、以下プロジェクトをローカルにクローンして
-refs・コミット・ガイドを確認した。
+公式仕様、ツールの公式文書・ソース、プロジェクトのガイド、公開コミットを対象に Conventional Commits の Footer と Git
+trailer の実例を調査した。
+Web の調査には `ketch` を使い、以下プロジェクトをローカルにクローンして refs・コミット・ガイドを確認した。
 
 1. [angular/angular](https://github.com/angular/angular),
 2. [conventional-changelog/commitlint](https://github.com/conventional-changelog/commitlint),
@@ -24,12 +23,12 @@ refs・コミット・ガイドを確認した。
 
 ## 要約
 
-- Conventional Commits 1.0.0（以下 CC）が意味を規定する Footer は、破壊的変更を示す
-  `BREAKING CHANGE` と同義の `BREAKING-CHANGE` である。`Reviewed-by`、`Refs`、`Acked-by` も仕様に登場するが、
-  意味は規定されていない。Git も任意のキーを扱う。Git 本体の機能と Git プロジェクトの貢献方針は別である。
+- Conventional Commits 1.0.0（以下 CC）が意味を規定する Footer は、破壊的変更を示す `BREAKING CHANGE` と同義の
+  `BREAKING-CHANGE` である。`Reviewed-by`、`Refs`、`Acked-by` も仕様に登場するが、 意味は規定されていない。Git
+  も任意のキーを扱う。Git 本体の機能と Git プロジェクトの貢献方針は別である。
 - `Fixes #123` は CC の構文に合い、GitHub などで issue を閉じる記法にもなるが、既定の Git では抽出されない。
-  Linux の `Fixes: <SHA> ("<subject>")` は別の意味である。逆に `Refs:#123` は Git では抽出され得るが、
-  CC の区切りではない。
+  Linux の `Fixes: <SHA> ("<subject>")` は別の意味である。逆に `Refs:#123` は Git では抽出され得るが、 CC
+  の区切りではない。
 - 8 クローンの非マージコミット計 34,256 件では、`Signed-off-by` と `Co-authored-by` が全クローンで見つかった。
   一方、`Fixes`・`Link` が多い Linux と、`Co-authored-by` を含むコミットが過半の commitlint では分布が異なる。
   キーの許可リストや幅制限を設計する場合は、構文・キーの意味・表示上の方針を分ける必要がある。
@@ -57,11 +56,11 @@ Git は trailer をコミットオブジェクトの独立フィールドとし�
 値はインデントした行に継続でき、`--parse` は `--only-trailers --only-input --unfold` に相当する。
 `--trailer` 引数で受け付ける `=` は、既定のメッセージ内の区切りではない[^git-trailers]。
 
-空行に続く末尾ブロックを対象とする。マニュアル上、全行が trailer のブロックか、Git 生成または設定済みの
-trailer を少なくとも一つ含み trailer が 25% 以上のブロックを検出する。パッチ入力では既定で `---` 単独または
-`--- ` で始まる行以降をメッセージ外とする。純粋なコミットメッセージなら `--no-divider` を選べる。
-`trailer.separators` や `trailer.<alias>.key` で区切りや別名を設定できる。公式文書の
-`trailer.ack.key=Acked-by` は `--trailer 'ack:…'` の展開例であり、`ack` が標準の別名ということではない。
+空行に続く末尾ブロックを対象とする。マニュアル上、全行が trailer のブロックか、Git 生成または設定済みの trailer
+を少なくとも一つ含み trailer が 25% 以上のブロックを検出する。パッチ入力では既定で `---` 単独または `--- `
+で始まる行以降をメッセージ外とする。純粋なコミットメッセージなら `--no-divider` を選べる。
+`trailer.separators` や `trailer.<alias>.key` で区切りや別名を設定できる。公式文書の `trailer.ack.key=Acked-by` は
+`--trailer 'ack:…'` の展開例であり、`ack` が標準の別名ということではない。
 `#` を区切りに設定しても、CC と同じ継続・空白規則にはならない[^git-trailers][^git-source]。
 
 | 定義元・利用者 | キーや形 | 効果と根拠 | 実例 |
@@ -79,11 +78,12 @@ trailer を少なくとも一つ含み trailer が 25% 以上のブロックを�
 
 Git には末尾に書かれても通常のキー値ではない形がある。`git cherry-pick -x` の `(cherry picked from commit …)` は
 来歴のマーカーである。ブロック認識ではこの接頭辞を `Signed-off-by: ` と同じく Git 生成行として数えるが、
-`%(trailers:only)` はキー値ではない行を返さない（[Linux の実例](https://github.com/torvalds/linux/commit/b865310c41f5b68c7de3bec86f205ba8cd284fd1)）。
-`This reverts commit …` は revert の説明行である（[Rust の実例](https://github.com/rust-lang/rust/commit/37d2fa0d676aa55f80a7bfa8daace41c52bf65cc)）。
+`%(trailers:only)`
+はキー値ではない行を返さない（[Linux の実例](https://github.com/torvalds/linux/commit/b865310c41f5b68c7de3bec86f205ba8cd284fd1)）。
+`This reverts commit …` は revert
+の説明行である（[Rust の実例](https://github.com/rust-lang/rust/commit/37d2fa0d676aa55f80a7bfa8daace41c52bf65cc)）。
 `git format-patch --base` の `base-commit:` と `prerequisite-patch-id:` はパッチ出力の情報である。
-これらを保存されたコミットの汎用 trailer 一覧には含めない
-[^git-cherry][^git-source][^git-patch][^angular]。
+これらを保存されたコミットの汎用 trailer 一覧には含めない [^git-cherry][^git-source][^git-patch][^angular]。
 
 ## 2. 著名なプロジェクト方針と複数にまたがる用例
 
@@ -97,8 +97,9 @@ Git には末尾に書かれても通常のキー値ではない形がある。`
 | `Refs:` / `Refs #…`、`Ref:`、`References:` | 関連資料やチケットを示す例。似た綴りでも CC・Git が同義語として正規化する規定はない。終了キーワードとも異なる。 | CC の記載例[^cc]。実例: [commitlint の `Refs #4908`](https://github.com/conventional-changelog/commitlint/commit/3146d044186ccd2c4771823c01986d93c5144add)、[commitlint の `Ref:`](https://github.com/conventional-changelog/commitlint/commit/5383c9edcd9a351ea1c33ed49f47afed9b1cde6b)、[Rust の `References:`](https://github.com/rust-lang/rust/commit/8ce469e18b356dcbff768006d2bcebe9bd0a9e18)。 |
 | `DEPRECATED:`、`Fixes #…`、`Closes #…` | Angular が Footer に記録する廃止予定と issue・PR 参照。`DEPRECATED:` は概要、空行、詳細・移行先を記す方針であり、破壊的変更とは異なる。 | Angular 方針[^angular]。実例: [`DEPRECATED:`](https://github.com/angular/angular/commit/8446e46f8bc33bd4419fa7f6106b8d117ca2e099)、[`Closes #60327`](https://github.com/angular/angular/commit/3a0f414727dc7a68e8fc1c7244a87640a4f21d08)。 |
 
-方針と実履歴は一致するとは限らない。例えば Git プロジェクトのガイドは Linux の `Fixes:`・`Link:` を
-Git で使う慣例ではないと説明するが、抽出結果には [`Fixes:` の実例](https://github.com/git/git/commit/c5fdd6e33a510b328c4a24dc2853d2c7c42a829a) がある。
+方針と実履歴は一致するとは限らない。例えば Git プロジェクトのガイドは Linux の `Fixes:`・`Link:` を Git
+で使う慣例ではないと説明するが、抽出結果には
+[`Fixes:` の実例](https://github.com/git/git/commit/c5fdd6e33a510b328c4a24dc2853d2c7c42a829a) がある。
 `Co-authored-by` も GitHub の表示機能、Git プロジェクトの共同作業者への帰属、Drupal のハンドル名による帰属では、
 求める値や意味が同一ではない[^github-authors][^git-project][^drupal]。
 
@@ -144,17 +145,21 @@ git -c trailer.separators=: log --no-merges -5000 \
 | [textlint-ja `3a9833da89`](https://github.com/textlint-ja/textlint-rule-preset-ja-technical-writing/commit/3a9833da89624f90e37f39ac1bf0fea9d0072ecc) | 617 | 37 | 55 | `https` を除外（下記） |
 | **合計** | **34,256** | **10,342** | **4,136** | 列は排他的ではない。 |
 
-- **元の行との照合:** 件名を除いて大小文字を区別せずに検索すると、`^BREAKING CHANGE: ` は Angular 28 件、
-  commitlint 14 件、Rust と textlint-ja 各 1 件、`^Fixes #` は Angular 385 件、commitlint 23 件、MDN 28 件であった。
+- **元の行との照合:** 件名を除いて大小文字を区別せずに検索すると、`^BREAKING CHANGE: ` は Angular 28 件、 commitlint 14
+  件、Rust と textlint-ja 各 1 件、`^Fixes #` は Angular 385 件、commitlint 23 件、MDN 28 件であった。
   Linux の `(cherry picked from commit ` で始まる行は 203 件であった。いずれも出現コミット数で、Footer 率ではない。
-  例えば CPython では本文中の [`Fixes #113329, which occurs …`](https://github.com/python/cpython/commit/025e7d278e29f3df2e95ed9daf9d9835760564c8) も拾う。
-  逆に [Angular の `Fixes #72027`](https://github.com/angular/angular/commit/1348dd1622f66c8f88c8ac0758cb0ee67a9febf6) は末尾にある。
+  例えば CPython では本文中の
+  [`Fixes #113329, which occurs …`](https://github.com/python/cpython/commit/025e7d278e29f3df2e95ed9daf9d9835760564c8)
+  も拾う。
+  逆に [Angular の `Fixes #72027`](https://github.com/angular/angular/commit/1348dd1622f66c8f88c8ac0758cb0ee67a9febf6)
+  は末尾にある。
   `Refs #4908` のように複数の段落にメタ情報が散らばる例もある。
-- **抽出と意図の差:** [MDN の `fr: auto-fix content issues`](https://github.com/mdn/translated-content/commit/cb487765976ec1fa11667c56e3e29c7dbb002cac) は、
-  squash された件名のような末尾行を構文上 `fr` として抽出する例である。
+- **抽出と意図の差:**
+  [MDN の `fr: auto-fix content issues`](https://github.com/mdn/translated-content/commit/cb487765976ec1fa11667c56e3e29c7dbb002cac)
+  は、 squash された件名のような末尾行を構文上 `fr` として抽出する例である。
   [Angular の URL](https://github.com/angular/angular/commit/3715109a2a3b17b88cfaf2129cb660ae600f6787) や
-  [textlint-ja の URL](https://github.com/textlint-ja/textlint-rule-preset-ja-technical-writing/commit/40cae7a37274cecad968afd8f2dab66a429c2d3e) からは
-  Apple Git 2.54.0 で `https` が抽出された。Git クローンの固定した `HEAD` は裸の `://` を除外する処理を持つため、
+  [textlint-ja の URL](https://github.com/textlint-ja/textlint-rule-preset-ja-technical-writing/commit/40cae7a37274cecad968afd8f2dab66a429c2d3e)
+  からは Apple Git 2.54.0 で `https` が抽出された。Git クローンの固定した `HEAD` は裸の `://` を除外する処理を持つため、
   これは全バージョン共通の挙動ではない[^git-source]。
   [変更コミット](https://github.com/git/git/commit/d122e37976050ba91a5ababdb54ee328380e9a9b) にも誤抽出の実例がある。
 - **参照したクローン内文書:** Angular の Footer ガイド[^angular]、Git の貢献ガイド[^git-project]・実装[^git-source]、
@@ -187,54 +192,72 @@ CC 欄は仕様との比較であり、特定の CC 実装の出力ではない[
 | `Refs: first` の次行が `second` | 改行を値に含められる | なし。次行を ` second` とすると `Refs: first second` |
 | `https://example.com/path` | Footer の区切りに合わない | `https: //example.com/path`（使用した版のみ） |
 
-実メッセージでは境界が曖昧になる。[Angular の `Fixes https://…`](https://github.com/angular/angular/commit/69c87301aa545adb2c842cac31f062848c48ede9) は
-末尾で issue を参照しているが、CC の区切りは使っていない。Angular ではこの形の行を含むコミットが 10 件あった。
+実メッセージでは境界が曖昧になる。[Angular の `Fixes https://…`](https://github.com/angular/angular/commit/69c87301aa545adb2c842cac31f062848c48ede9)
+は 末尾で issue を参照しているが、CC の区切りは使っていない。Angular ではこの形の行を含むコミットが 10 件あった。
 逆に `TypeError: …` や `PR #…` で始まる行は、形が似ていても自由形式の本文であり得る。
 `Reviwed-by:` や `Co-Authored-By:` は Git のキー構文に合うが、未知キーや誤記の扱い、大小文字による処理の違いは
 受け側のツールやプロジェクトの方針による。Linux は `Fixes:` を折り返さないよう明記しており、URL・名前・アドレスも
 そのままの形で機械処理に必要な場合がある[^linux][^github-authors]。
 
-本ツールは末尾ブロックを抽出せず、本文を前から走査し、最初の有効な Trailer または特定位置の候補行から後を
-Footer とみなす。その行が無効な候補なら `trailer-format` を報告するが、後続行の構文は一律に検証しない。
-壊れた区切りを見つけやすい反面、前回調査の [Angular の `TypeError:`](https://github.com/angular/angular/commit/fee6dbf5264a30a80dfbe6b1babb7dc53215512d)
-のように本文を Footer と誤認し得る。一方、既定の Git の抽出に従うだけでは、空白入りの `BREAKING CHANGE:` や
-`Fixes #…` を拾えない[^format][^previous]。
+本ツールは末尾ブロックを抽出せず、本文を前から走査し、最初の有効な Trailer または特定位置の候補行から後を Footer
+とみなす。その行が無効な候補なら `trailer-format` を報告するが、後続行の構文は一律に検証しない。
+壊れた区切りを見つけやすい反面、前回調査の
+[Angular の `TypeError:`](https://github.com/angular/angular/commit/fee6dbf5264a30a80dfbe6b1babb7dc53215512d)
+のように本文を Footer と誤認し得る。一方、既定の Git の抽出に従うだけでは、空白入りの `BREAKING CHANGE:` や `Fixes #…`
+を拾えない[^format][^previous]。
 
 本ツールの設計原則は、表示桁を計測し、推奨と必須を warning と error で分けることである[^design]。
 CLI は入力フィルタを既定で適用するが、Git の最終結果との完全一致は保証しない[^filtering]。
 これらは構文やキーの意味とは別の判断である。長い Footer を知らせる利点はあるが、`Co-authored-by` や URL が
-幅制限で拒否されると、機械可読な形を保ったまま通せないことがある。キーの許可リストは誤認を減らし得るが、
-CC が許す独自キーまで拒否し得る。Git の抽出、CC の構文、サービスやプロジェクトの固有ルールを分ければ、
-違反した規則を明確にできる反面、区分や設定が増える。今回の標本だけで既定ルールの変更は決めない
-[^format][^previous]。
+幅制限で拒否されると、機械可読な形を保ったまま通せないことがある。キーの許可リストは誤認を減らし得るが、 CC
+が許す独自キーまで拒否し得る。Git の抽出、CC の構文、サービスやプロジェクトの固有ルールを分ければ、
+違反した規則を明確にできる反面、区分や設定が増える。今回の標本だけで既定ルールの変更は決めない [^format][^previous]。
 
 ## 出典
 
 [^cc]: Conventional Commits 1.0.0（仕様 §8–16・Examples・FAQ）: <https://www.conventionalcommits.org/en/v1.0.0/>
-[^git-trailers]: Git, `git interpret-trailers`（抽出、整形、設定、例）: <https://git-scm.com/docs/git-interpret-trailers>
-[^git-source]: Git クローンで確認した `trailer.c`（`git_generated_prefixes`、`find_separator`、末尾ブロック判定）: <https://github.com/git/git/blob/acba8bf9753134d9bde89f94369f775838a8c5fe/trailer.c>
+[^git-trailers]: Git, `git interpret-trailers`（抽出、整形、設定、例）:
+    <https://git-scm.com/docs/git-interpret-trailers>
+[^git-source]: Git クローンで確認した `trailer.c`（`git_generated_prefixes`、`find_separator`、末尾ブロック判定）:
+    <https://github.com/git/git/blob/acba8bf9753134d9bde89f94369f775838a8c5fe/trailer.c>
 [^git-commit]: Git, `git commit`（`--signoff`、`--trailer`、`--gpg-sign`）: <https://git-scm.com/docs/git-commit>
 [^git-am]: Git, `git am`（`--message-id`、`am.messageid`）: <https://git-scm.com/docs/git-am>
 [^git-email]: Git, `git send-email`（`--signed-off-cc`、`--suppress-cc`）: <https://git-scm.com/docs/git-send-email>
 [^git-cherry]: Git, `git cherry-pick -x`: <https://git-scm.com/docs/git-cherry-pick>
-[^git-patch]: Git, `git format-patch`（Base Tree Information）: <https://git-scm.com/docs/git-format-patch#_base_tree_information>
+[^git-patch]: Git, `git format-patch`（Base Tree Information）:
+    <https://git-scm.com/docs/git-format-patch#_base_tree_information>
 [^dco]: Developer Certificate of Origin 1.1: <https://developercertificate.org/>
-[^git-project]: Git プロジェクトの `Documentation/SubmittingPatches`、クローンの固定 ref: <https://github.com/git/git/blob/acba8bf9753134d9bde89f94369f775838a8c5fe/Documentation/SubmittingPatches#commit-trailers>
-[^linux]: Linux kernel, Submitting patches: <https://docs.kernel.org/process/submitting-patches.html>。stable の詳細: <https://docs.kernel.org/process/stable-kernel-rules.html>
-[^github-authors]: GitHub, Creating a commit with multiple authors: <https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors>
-[^github-close]: GitHub, Linking a pull request to an issue（コミットメッセージにも適用）: <https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue#linking-a-pull-request-to-an-issue-using-a-keyword>
-[^gitlab-close]: GitLab, Manage issues（Closing issues automatically）: <https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically>
+[^git-project]: Git プロジェクトの `Documentation/SubmittingPatches`、クローンの固定 ref:
+    <https://github.com/git/git/blob/acba8bf9753134d9bde89f94369f775838a8c5fe/Documentation/SubmittingPatches#commit-trailers>
+[^linux]: Linux kernel, Submitting patches: <https://docs.kernel.org/process/submitting-patches.html>。stable の詳細:
+    <https://docs.kernel.org/process/stable-kernel-rules.html>
+[^github-authors]: GitHub, Creating a commit with multiple authors:
+    <https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors>
+[^github-close]: GitHub, Linking a pull request to an issue（コミットメッセージにも適用）:
+    <https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue#linking-a-pull-request-to-an-issue-using-a-keyword>
+[^gitlab-close]: GitLab, Manage issues（Closing issues automatically）:
+    <https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically>
 [^gerrit]: Gerrit, Change-Ids: <https://gerrit-review.googlesource.com/Documentation/user-changeid.html>
-[^gerrit-hook]: Gerrit, `commit-msg` hook（`gerrit.reviewUrl`）: <https://gerrit-review.googlesource.com/Documentation/cmd-hook-commit-msg.html>
-[^release-please]: Release Please, README（破壊的変更・バージョン指定・PR 本文による上書き）: <https://github.com/googleapis/release-please>
-[^gbp]: Debian の `gbp-dch(1)`（META TAGS）: <https://manpages.debian.org/unstable/git-buildpackage/gbp-dch.1.en.html#META_TAGS>
-[^copybara]: Copybara, リファレンス（`GitOrigin-RevId` などの来歴ラベル）: <https://github.com/google/copybara/blob/master/docs/reference.md>
-[^cc-parser]: Conventional Changelog, `conventional-commits-parser` の既定オプション: <https://github.com/conventional-changelog/conventional-changelog/blob/master/packages/conventional-commits-parser/src/options.ts>
-[^semantic-release]: semantic-release, commit-analyzer（`parserOpts` の例）: <https://github.com/semantic-release/commit-analyzer#usage>
-[^angular]: Angular, Commit Message Guidelines、クローンの固定 ref: <https://github.com/angular/angular/blob/63fa515ec74cb3690c2c48587d627c0c3120d0f0/contributing-docs/commit-message-guidelines.md#commit-footer>
-[^drupal]: Drupal Core, The format of the Git commit message: <https://www.drupal.org/docs/develop/git/git-for-drupal-project-maintainers/the-format-of-the-git-commit-message>
-[^openstack]: OpenStack, Set Up and Learn GIT（Including External References）: <https://docs.openstack.org/contributors/common/git.html>
-[^chromium]: Chromium, CL footer reference: <https://chromium.googlesource.com/chromium/src/+/HEAD/docs/contributing.md#cl-footer-reference>
+[^gerrit-hook]: Gerrit, `commit-msg` hook（`gerrit.reviewUrl`）:
+    <https://gerrit-review.googlesource.com/Documentation/cmd-hook-commit-msg.html>
+[^release-please]: Release Please, README（破壊的変更・バージョン指定・PR 本文による上書き）:
+    <https://github.com/googleapis/release-please>
+[^gbp]: Debian の `gbp-dch(1)`（META TAGS）:
+    <https://manpages.debian.org/unstable/git-buildpackage/gbp-dch.1.en.html#META_TAGS>
+[^copybara]: Copybara, リファレンス（`GitOrigin-RevId` などの来歴ラベル）:
+    <https://github.com/google/copybara/blob/master/docs/reference.md>
+[^cc-parser]: Conventional Changelog, `conventional-commits-parser` の既定オプション:
+    <https://github.com/conventional-changelog/conventional-changelog/blob/master/packages/conventional-commits-parser/src/options.ts>
+[^semantic-release]: semantic-release, commit-analyzer（`parserOpts` の例）:
+    <https://github.com/semantic-release/commit-analyzer#usage>
+[^angular]: Angular, Commit Message Guidelines、クローンの固定 ref:
+    <https://github.com/angular/angular/blob/63fa515ec74cb3690c2c48587d627c0c3120d0f0/contributing-docs/commit-message-guidelines.md#commit-footer>
+[^drupal]: Drupal Core, The format of the Git commit message:
+    <https://www.drupal.org/docs/develop/git/git-for-drupal-project-maintainers/the-format-of-the-git-commit-message>
+[^openstack]: OpenStack, Set Up and Learn GIT（Including External References）:
+    <https://docs.openstack.org/contributors/common/git.html>
+[^chromium]: Chromium, CL footer reference:
+    <https://chromium.googlesource.com/chromium/src/+/HEAD/docs/contributing.md#cl-footer-reference>
 [^freebsd]: FreeBSD, Committer's Guide（Commit Log Messages）: <https://docs.freebsd.org/en/articles/committers-guide/>
 [^format]: [本リポジトリ: Message format](../references/message-format.md)
 [^design]: [本リポジトリ: Design principles](../design-principles.md)
