@@ -113,6 +113,10 @@ conformance tests, and describe the change in the release notes.
 The design documents under `docs/design/` describe the current implementation. When changing the
 implementation they cover, update them in the same change as the code.
 
+Focus on behavior and design decisions rather than implementation names.
+End with a short “Related files” list of key navigation starting points, not an exhaustive inventory.
+Use public interface names when needed.
+
 Tracked Markdown files are checked with rumdl using `.rumdl.toml`. The line-length rule uses a
 limit of 120 display columns, with exceptions for some long lines. The CJK spacing rule checks for
 spaces between CJK text and adjacent ASCII letters or digits. It also checks the outside of links
