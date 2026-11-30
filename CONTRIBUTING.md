@@ -121,7 +121,8 @@ Focus on behavior and design decisions rather than implementation names.
 End with a short “Related files” list of key navigation starting points, not an exhaustive inventory.
 Use public interface names when needed.
 
-Tracked Markdown files are checked with rumdl using `.rumdl.toml`.
+Tracked Markdown files are checked with rumdl using `.rumdl.toml`, except `GLOSSARY.md`,
+which is maintained in the domain-modeling skill's format.
 The line-length rule uses a limit of 120 display columns, with exceptions for some long lines.
 The CJK spacing rule checks for spaces between CJK text and adjacent ASCII letters or digits.
 It also checks the outside of links and inline code, even when their text is Japanese;
