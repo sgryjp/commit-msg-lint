@@ -1,0 +1,69 @@
+# Configuration Schema
+
+## Purpose and boundary
+
+The configuration schema supports editor completion and validation for JSONC configuration files.
+It uses JSON Schema Draft-07 and includes the `allowTrailingCommas` editor annotation.
+The configuration parser remains authoritative: schema validation does not replace JSONC parsing or semantic validation.
+
+## Generation and distribution
+
+The running CLI generates a deterministic, pretty-printed schema for its configuration version.
+Rule IDs, descriptions, and supported override properties are generated from shared Rule metadata.
+Other configuration properties and constraints are expressed explicitly in the schema generator.
+
+The `--print-config-schema` command prints the schema for the running CLI.
+The published schema tracks `main` and may differ from the schema for an installed release.
+The generated schema and the checked-in published schema must remain synchronized.
+
+## Relationship to configuration validation
+
+The schema describes structural constraints, including known properties, value types, Rule-specific overrides,
+and cross-field conditions expressible in Draft-07.
+Optional values that the parser rejects when explicitly set to `null` must not be described as nullable.
+Descriptions and defaults provide editor guidance; they do not change how the parser applies defaults or overrides.
+
+Some constraints remain outside the schema.
+The parser checks JSONC syntax and duplicate keys, regex-lite pattern syntax,
+and the ordering of threshold limits and severities.
+A document can therefore pass schema validation and still be rejected by the parser.
+Schema and parser behavior are compared in tests,
+but agreement on tested examples does not guarantee identical behavior for all inputs.
+
+## Generation approach and trade-offs
+
+The schema is assembled explicitly rather than generated from the serialized configuration types.
+Deriving a schema from those types would reduce some duplication of field names and types,
+but it would still require customization for Rule-specific properties, cross-field conditions,
+and optional non-null values.
+Explicit assembly keeps these editor-facing constraints visible and preserves control over the Draft-07 output,
+at the cost of maintaining some structure and defaults separately from the parser.
+
+Shared Rule metadata and schema/parser agreement tests reduce, but do not eliminate, the risk of drift.
+If the configuration surface grows enough that duplicated structure becomes the dominant maintenance cost,
+reconsider generating part of the schema from the input types.
+Any alternative must preserve the editor-facing constraints, descriptions, Draft-07 compatibility,
+and the parser's authoritative role.
+
+The generation approach does not change the design principles for measuring Display Columns
+or separating warnings from errors.
+The schema must continue to describe the corresponding settings and severity choices accurately.
+
+## Change and verification policy
+
+When configuration behavior changes, update the schema's properties, constraints, descriptions,
+and defaults as applicable.
+Verify representative accepted and rejected inputs against both the schema and the parser,
+and test parser-only constraints separately.
+Check that the schema is valid Draft-07, generation is deterministic,
+and the published copy matches the generated output.
+
+## Related files
+
+- [Configuration parser, defaults, and Rule metadata](../../src/config.rs)
+- [Schema generator](../../src/schema.rs)
+- [Schema and parser agreement tests](../../tests/schema.rs)
+- [Published schema](../../site/commit-msg-lint.schema.json)
+- [Configuration reference](../references/configuration.md)
+- [JSONC configuration decision](../adr/0003-jsonc-configuration.md)
+- [Design principles](../design-principles.md)
