@@ -3,6 +3,7 @@
 Lint Rules check commit messages against the built-in policy.
 Use the `rules` object in the [configuration](configuration.md) to override individual Rules.
 For message structure and detailed Rule behavior, see the [message format reference](message-format.md).
+For CLI options and diagnostics, see the [CLI reference](cli.md).
 
 ## Rule settings
 
@@ -66,22 +67,96 @@ Other Rules do not accept `thresholds`.
 
 All Rules are enabled with `error` severity by default, except as noted below.
 
-| Rule ID | Default | What it checks |
-| --- | --- | --- |
-| `header-format` | error | Header syntax: Type, optional Scope and `!`, and the `: ` separator. |
-| `type-enum` | error | Type is in the allowed `types` list, ignoring ASCII case. |
-| `type-case` | error | Type contains no uppercase ASCII letters. |
-| `scope-required` | disabled | A Scope is present. |
-| `scope-enum` | disabled | A present Scope matches an entry in `allowed-scopes`. |
-| `subject-empty` | error | Subject is not empty. |
-| `header-trim` | error | Header has no leading or trailing whitespace. |
-| `subject-full-stop` | error | Subject does not end in `.`. |
-| `header-max-width` | warning above 50; error above 72 | Header width in Display Columns. |
-| `section-separator` | error | Exactly one empty line separates Header, Body, and Footer. |
-| `body-max-width` | error above 72 | Width of each Body line in Display Columns. |
-| `footer-max-width` | error above 72 | Width of each Footer line in Display Columns. |
-| `trailer-format` | error | A Footer candidate starts with a valid Trailer. |
-| `line-trailing-whitespace` | error | Body and Footer lines have no trailing whitespace. |
-| `control-character` | error | Lines contain no forbidden control or bidirectional characters. |
+### `header-format`
 
-For CLI options and diagnostics, see the [CLI reference](cli.md).
+- **Default:** enabled, error
+- **Checks:** Header syntax: Type, optional Scope and `!`, and the `: ` separator.
+
+See [Header](message-format.md#header) for the parsing rules.
+
+### `type-enum`
+
+- **Default:** enabled, error
+- **Checks:** Type is in the allowed `types` list, ignoring ASCII case.
+
+### `type-case`
+
+- **Default:** enabled, error
+- **Checks:** Type contains no uppercase ASCII letters.
+
+### `scope-required`
+
+- **Default:** disabled
+- **Checks:** A Scope is present.
+
+### `scope-enum`
+
+- **Default:** disabled
+- **Checks:** A present Scope matches an entry in `allowed-scopes`.
+
+### `subject-empty`
+
+- **Default:** enabled, error
+- **Checks:** Subject is not empty.
+
+### `header-trim`
+
+- **Default:** enabled, error
+- **Checks:** Header has no leading or trailing whitespace.
+
+### `subject-full-stop`
+
+- **Default:** enabled, error
+- **Checks:** Subject does not end in `.`.
+
+### `header-max-width`
+
+- **Default:** enabled; warning above 50, error above 72 Display Columns
+- **Checks:** Header width in Display Columns.
+
+See [Width thresholds](#width-thresholds) for configuration.
+See [Display width and diagnostics](message-format.md#display-width-and-diagnostics) for measurement.
+
+### `section-separator`
+
+- **Default:** enabled, error
+- **Checks:** Exactly one empty line separates Header, Body, and Footer.
+
+See [Sections and separators](message-format.md#sections-and-separators) for details.
+
+### `body-max-width`
+
+- **Default:** enabled; error above 72 Display Columns
+- **Checks:** Width of each Body line in Display Columns.
+
+See [Width thresholds](#width-thresholds) for configuration.
+See [Display width and diagnostics](message-format.md#display-width-and-diagnostics) for measurement.
+
+### `footer-max-width`
+
+- **Default:** enabled; error above 72 Display Columns
+- **Checks:** Width of each Footer line in Display Columns.
+
+See [Width thresholds](#width-thresholds) for configuration.
+See [Display width and diagnostics](message-format.md#display-width-and-diagnostics) for measurement.
+
+### `trailer-format`
+
+- **Default:** enabled, error
+- **Checks:** A Footer candidate starts with a valid Trailer.
+
+See [Footer and Trailer detection](message-format.md#footer-and-trailer-detection) for details.
+
+### `line-trailing-whitespace`
+
+- **Default:** enabled, error
+- **Checks:** Body and Footer lines have no trailing whitespace.
+
+See [Whitespace and controls](message-format.md#whitespace-and-controls) for details.
+
+### `control-character`
+
+- **Default:** enabled, error
+- **Checks:** Lines contain no forbidden control or bidirectional characters.
+
+See [Whitespace and controls](message-format.md#whitespace-and-controls) for details.
