@@ -142,6 +142,23 @@ impl TestDir {
     }
 
     #[cfg(unix)]
+    fn command_with_closed_stdout(&self, args: &[&str]) -> Output {
+        let mut command = self.isolated_command("sh");
+        let mut child = command
+            .args(["-c", "IFS= read -r _; exec \"$@\"", "wait-for-input"])
+            .arg(env!("CARGO_BIN_EXE_commit-msg-lint"))
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        drop(child.stdout.take());
+        child.stdin.take().unwrap().write_all(b"go\n").unwrap();
+        child.wait_with_output().unwrap()
+    }
+
+    #[cfg(unix)]
     fn command_with_closed_stderr(&self, args: &[&str]) -> Output {
         let mut command = self.isolated_command("sh");
         let mut child = command
@@ -167,6 +184,250 @@ impl Drop for TestDir {
 
 fn stderr(output: &Output) -> &str {
     std::str::from_utf8(&output.stderr).unwrap()
+}
+
+#[test]
+fn debug_parse_reports_both_interpretations_with_original_filtered_line_numbers() {
+    let dir = TestDir::new();
+    let input = b"# comment\r\nfeat: subject\r\n\r\nRefs #4908\r\n\r\nCo-authored-by: private@example.com\r\n continued private text\r\n# ------------------------ >8 ------------------------\nignored: private\n";
+    let normal = dir.command(&[], input);
+    let debug = dir.command(
+        &["--debug-parse", "--debug-trailer-key", "co-AUTHORED-by"],
+        input,
+    );
+
+    assert_eq!(debug.status.code(), normal.status.code());
+    assert_eq!(debug.stderr, normal.stderr);
+    assert!(normal.stdout.is_empty());
+    let report: serde_json::Value = serde_json::from_slice(&debug.stdout).unwrap();
+    assert_eq!(
+        report,
+        serde_json::json!({
+            "source": "<stdin>",
+            "registered_keys": ["co-AUTHORED-by"],
+            "cc": {"items": [
+                {"key": "Refs", "start_line": 4, "continuation_lines": [5]},
+                {"key": "Co-authored-by", "start_line": 6, "continuation_lines": [7]}
+            ]},
+            "git": {
+                "candidate_lines": [6, 7],
+                "items": [{"key": "Co-authored-by", "start_line": 6, "continuation_lines": [7]}],
+                "accepted_count": 2,
+                "total_count": 2,
+                "unconsumed_lines": [],
+                "recognized": true
+            }
+        })
+    );
+    assert!(!String::from_utf8(debug.stdout).unwrap().contains("private"));
+}
+
+#[test]
+fn debug_parse_reports_each_history_message_without_editor_filtering() {
+    let dir = TestDir::new();
+    dir.init_repository();
+    let base = dir.create_raw_commit(b"feat: base\n", None);
+    let first = dir.create_raw_commit_with_parent(
+        b"feat: history\n\n# ------------------------ >8 ------------------------\nAck: private\n",
+        None,
+        Some(&base),
+    );
+    let second = dir.create_raw_commit_with_parent(
+        b"fixup! feat: ignored\n\nAck: private\n",
+        None,
+        Some(&first),
+    );
+    let range = format!("{base}..{second}");
+    let env = [(STRIP, "invalid"), (CUT, "invalid")];
+    let normal = dir.command_with_env(&["--commits", &range], b"", &env);
+    let debug = dir.command_with_env(
+        &[
+            "--commits",
+            &range,
+            "--debug-parse",
+            "--debug-trailer-key",
+            "Ack",
+        ],
+        b"",
+        &env,
+    );
+
+    assert_eq!(debug.status.code(), normal.status.code());
+    assert_eq!(debug.stderr, normal.stderr);
+    assert!(normal.stdout.is_empty());
+    let records: Vec<serde_json::Value> = std::str::from_utf8(&debug.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0]["source"], first);
+    assert_eq!(
+        records[0]["git"]["candidate_lines"],
+        serde_json::json!([3, 4])
+    );
+    assert_eq!(
+        records[0]["git"]["unconsumed_lines"],
+        serde_json::json!([3])
+    );
+    assert_eq!(records[0]["git"]["items"][0]["start_line"], 4);
+    assert_eq!(records[1]["source"], second);
+    assert_eq!(records[1]["git"]["items"][0]["start_line"], 3);
+    assert!(!String::from_utf8(debug.stdout).unwrap().contains("private"));
+}
+
+#[test]
+fn debug_parse_preserves_diagnostics_and_status_for_strict_warnings_and_errors() {
+    let dir = TestDir::new();
+    fs::write(
+        dir.0.join("rules.jsonc"),
+        r#"{ "version": 1, "rules": { "header-format": { "severity": "warning" } } }"#,
+    )
+    .unwrap();
+    for (config, strict, message, expected) in [
+        (false, false, "feat: valid\n", 0),
+        (false, false, "invalid\n", 1),
+        (true, false, "invalid\n", 0),
+        (true, true, "invalid\n", 1),
+    ] {
+        let mut args = Vec::new();
+        if config {
+            args.extend(["--config", "rules.jsonc"]);
+        }
+        if strict {
+            args.push("--strict");
+        }
+        let normal = dir.command(&args, message.as_bytes());
+        args.push("--debug-parse");
+        let debug = dir.command(&args, message.as_bytes());
+        assert_eq!(normal.status.code(), Some(expected));
+        assert_eq!(debug.status.code(), normal.status.code());
+        assert_eq!(debug.stderr, normal.stderr);
+        assert!(normal.stdout.is_empty());
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&debug.stdout).unwrap()["source"],
+            "<stdin>"
+        );
+    }
+}
+
+#[test]
+fn debug_parse_reads_edit_files_and_preserves_registered_keys_exactly() {
+    let dir = TestDir::new();
+    fs::write(dir.0.join("message"), "feat: change\n\nACK: private\n").unwrap();
+    let output = dir.command(
+        &[
+            "--edit",
+            "message",
+            "--debug-parse",
+            "--debug-trailer-key",
+            "ack",
+            "--debug-trailer-key",
+            "ACK",
+            "--debug-trailer-key",
+            "ack",
+        ],
+        b"ignored stdin",
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["source"], "message");
+    assert_eq!(
+        report["registered_keys"],
+        serde_json::json!(["ack", "ACK", "ack"])
+    );
+    assert_eq!(report["git"]["items"][0]["key"], "ACK");
+    assert_eq!(report["git"]["recognized"], true);
+}
+
+#[test]
+fn debug_flags_are_hidden_and_invalid_registration_is_rejected() {
+    let dir = TestDir::new();
+    for help in ["--help", "--help-for-agents"] {
+        let output = dir.command(&[help], b"");
+        assert!(output.status.success());
+        assert!(
+            !String::from_utf8(output.stdout)
+                .unwrap()
+                .contains("--debug-")
+        );
+    }
+    let without_parse = dir.command(&["--debug-trailer-key", "Ack"], b"");
+    assert_eq!(without_parse.status.code(), Some(2));
+    assert!(without_parse.stdout.is_empty());
+    for key in [
+        "",
+        " trailing",
+        "\tleading",
+        "a:b",
+        "a\rb",
+        "a\nb",
+        "a\u{000b}b",
+        "a\u{000c}b",
+        "a\u{0085}b",
+        "a\u{2028}b",
+        "a\u{2029}b",
+    ] {
+        let output = dir.command(&["--debug-parse", "--debug-trailer-key", key], b"");
+        assert_eq!(output.status.code(), Some(2), "key={key:?}");
+        assert!(output.stdout.is_empty());
+    }
+}
+
+#[test]
+fn unknown_options_do_not_reveal_hidden_debug_flags_in_suggestions() {
+    let dir = TestDir::new();
+    let output = dir.command(&["--deb"], b"");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(!stderr(&output).contains("--debug-"));
+    assert_eq!(
+        stderr(&output),
+        "error: unexpected argument '--deb' found\n\nUsage: commit-msg-lint [OPTIONS]\n\nFor more information, try '--help'.\n"
+    );
+    for args in [
+        &["--deblg-parse"][..],
+        &["--deblg-parse", "--", "--debug-parse"][..],
+    ] {
+        let displaced_suggestion = dir.command(args, b"");
+        assert_eq!(displaced_suggestion.status.code(), Some(2));
+        assert_eq!(
+            stderr(&displaced_suggestion),
+            "error: unexpected argument '--deblg-parse' found\n\n  tip: a similar argument exists: '--help-for-agents'\n\nUsage: commit-msg-lint --help-for-agents\n\nFor more information, try '--help'.\n"
+        );
+    }
+    let ordinary_suggestion = dir.command(&["--stric"], b"");
+    assert_eq!(ordinary_suggestion.status.code(), Some(2));
+    assert!(stderr(&ordinary_suggestion).contains("--strict"));
+}
+
+#[test]
+fn debug_history_keeps_prior_reports_when_a_later_commit_cannot_be_read() {
+    let dir = TestDir::new();
+    dir.init_repository();
+    let base = dir.create_raw_commit(b"feat: base\n", None);
+    let first = dir.create_raw_commit_with_parent(b"feat: first\n", None, Some(&base));
+    let invalid = dir.create_raw_commit_with_parent(b"feat: invalid \xff\n", None, Some(&first));
+    let range = format!("{base}..{invalid}");
+    let output = dir.command(&["--commits", &range, "--debug-parse"], b"");
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).contains(&format!("commit {invalid} message is not valid UTF-8")));
+    let records: Vec<serde_json::Value> = std::str::from_utf8(&output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["source"], first);
+}
+
+#[cfg(unix)]
+#[test]
+fn debug_report_write_failure_is_an_operational_error() {
+    let dir = TestDir::new();
+    let output = dir.command_with_closed_stdout(&["--debug-parse"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).contains("cannot write debug report to standard output"));
 }
 
 #[test]
@@ -1628,7 +1889,12 @@ fn agent_usage_documents_completed_message_and_existing_hook_examples() {
             .join(" ")
             .contains("unless the hook explicitly removes or replaces them")
     );
-    assert!(docs.contains("warnings can still be printed to\nstandard error with exit code `0`"));
+    assert!(
+        docs.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .contains("warnings can still be printed to standard error with exit code `0`")
+    );
     assert!(docs.contains("History input also returns `2` in a shallow repository."));
 }
 

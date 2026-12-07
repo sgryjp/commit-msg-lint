@@ -40,6 +40,13 @@ _Avoid_: metadata
 A structured item in the Footer consisting of a token and a value.
 _Avoid_: footer entry
 
+**Conventional Commits Footer**:
+Structured supplementary information in a commit message as defined by the Conventional Commits
+specification.
+
+**Git Trailer**:
+A structured token-and-value item in a commit message as understood by Git's trailer conventions.
+
 **Display Column**:
 A unit of visual width based on Unicode display width, used to measure commit-message line length.
 _Avoid_: byte length, character count

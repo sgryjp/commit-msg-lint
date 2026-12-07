@@ -8,6 +8,7 @@ pub(crate) fn lint_commits(
     revision: &str,
     config: &config::Config,
     strict: bool,
+    debug_keys: Option<&[String]>,
 ) -> Result<u8, String> {
     let selection = selected_commits(revision)?;
     let file = retrieve_git_log(&selection)?;
@@ -36,6 +37,9 @@ pub(crate) fn lint_commits(
             )
             .map_err(|error| format!("cannot write diagnostic to standard error: {error}"))?;
             failed |= diagnostic.severity == config::Severity::Error || strict;
+        }
+        if let Some(keys) = debug_keys {
+            crate::write_debug_report(&frame.oid, &crate::input::input_lines(&message), keys)?;
         }
     }
     if matches!(selection, Selection::Single(_)) && !saw_record {
