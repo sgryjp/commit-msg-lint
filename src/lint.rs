@@ -4,6 +4,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::config::{Config, Severity};
+use crate::input::{Line, filtered_lines, input_lines};
 
 #[derive(Debug)]
 pub struct Diagnostic {
