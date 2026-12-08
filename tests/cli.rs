@@ -1622,13 +1622,12 @@ fn agent_usage_documents_completed_message_and_existing_hook_examples() {
     assert!(docs.contains("COMMIT_MSG_LINT_STRIP_COMMENTS=false"));
     assert!(docs.contains("COMMIT_MSG_LINT_CUT_SCISSORS=false"));
     assert!(docs.contains("git -c commit.verbose=false commit --cleanup=verbatim -F message.txt"));
+    let normalized_docs = docs.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(normalized_docs.contains("unless the hook explicitly removes or replaces them"));
     assert!(
-        docs.split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .contains("unless the hook explicitly removes or replaces them")
+        normalized_docs
+            .contains("warnings can still be printed to standard error with exit code `0`")
     );
-    assert!(docs.contains("warnings can still be printed to\nstandard error with exit code `0`"));
     assert!(docs.contains("History input also returns `2` in a shallow repository."));
 }
 
