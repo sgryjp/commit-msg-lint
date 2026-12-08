@@ -1,3 +1,10 @@
+## Cross-platform tests
+
+- Keep CLI tests portable across supported platforms, including Windows. Avoid hard-coding platform-specific details
+  such as `.exe` suffixes, path separators, and line endings unless they are the behavior under test.
+- Clap's displayed binary name is fixed with `bin_name = "commit-msg-lint"`; preserve this setting and its
+  regression test.
+
 ## Design principles
 
 When designing or reviewing changes,

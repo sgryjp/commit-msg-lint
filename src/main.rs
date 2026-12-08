@@ -13,6 +13,7 @@ use std::process::ExitCode;
 #[derive(Parser)]
 #[command(
     name = "commit-msg-lint",
+    bin_name = "commit-msg-lint",
     version,
     about = "Lint a message from standard input, a file, or selected Git commits."
 )]
@@ -263,5 +264,15 @@ fn main() -> ExitCode {
             let _ = writeln!(io::stderr().lock(), "commit-msg-lint: {error}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_bin_name_is_fixed() {
+        assert_eq!(Arguments::command().get_bin_name(), Some("commit-msg-lint"));
     }
 }
