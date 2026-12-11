@@ -69,6 +69,8 @@ To build and preview the WebAssembly demo locally, install the WebAssembly targe
 rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-pack
 wasm-pack build web --target web --release --out-dir ../site/pkg
+npm ci
+npm run build
 ```
 
 Serve the generated files over HTTP rather than opening `site/index.html` directly:
@@ -79,23 +81,24 @@ python -m http.server 8000
 ```
 
 Open <http://localhost:8000/> in a browser.
-The generated `site/pkg/` directory is ignored by Git.
+The generated `site/pkg/` directory and `site/app.js` bundle are ignored by Git.
+The bundle includes CodeMirror locally; messages are linted in the browser, not sent to a server.
 
-Run the focused Web UI tests with Node.js (no additional packages are needed):
+Run the simulated Web UI tests:
 
 ```sh
 node --test tests/site-ui.test.cjs
 ```
 
-These tests use a simulated DOM and WASM API.
-To also exercise the built WebAssembly module with that simulated DOM, run:
+Run the generated-WASM integration and real-browser tests after building the demo:
 
 ```sh
-wasm-pack build web --target web --dev --out-dir /tmp/commit-msg-lint-web-pkg
-WASM_PKG_DIR=/tmp/commit-msg-lint-web-pkg node --test web/tests/site-wasm.test.cjs
+WASM_PKG_DIR=site/pkg node --test web/tests/site-wasm.test.cjs
+npx playwright install chromium
+npm run test:browser
 ```
 
-Preview the built demo in a browser to check the actual browser integration.
+Also check editor wave and point visibility, keyboard navigation, and screen-reader access manually.
 
 The [Pages workflow](.github/workflows/pages.yml) builds and deploys the demo on pushes to `main`
 and can also be run manually.

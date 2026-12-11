@@ -2198,6 +2198,26 @@ fn diagnostics_are_sorted_and_newline_encodings_are_equivalent() {
     assert!(messages[3].contains(":4: error[trailer-format]"));
 }
 
+#[test]
+fn separate_ranges_keep_line_oriented_cli_output() {
+    let dir = TestDir::new();
+    let output = dir.command(&[], b" feat: subject \n\n\nbody\n");
+    assert_eq!(output.status.code(), Some(1));
+    let messages: Vec<_> = stderr(&output).lines().collect();
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|line| line.contains(":1: error[header-trim]"))
+            .count(),
+        2
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|line| line.contains(":3: error[section-separator]"))
+    );
+}
+
 const STRIP: &str = "COMMIT_MSG_LINT_STRIP_COMMENTS";
 const CUT: &str = "COMMIT_MSG_LINT_CUT_SCISSORS";
 const SCISSORS: &str = "# ------------------------ >8 ------------------------\n";

@@ -94,14 +94,16 @@ For example, `FIX:bad.` fails `header-format`; it does not also report `type-cas
 
 After the Header, the linter finds the first nonempty line.
 If one exists, it must be the third logical line: exactly one empty line must separate it from the Header.
-Otherwise, `section-separator` is reported on that first nonempty line.
+If the separator is missing, `section-separator` is reported at the start of that first nonempty line.
+If there are excess empty lines, it is reported at the start of the first excess empty line.
 If there is no nonempty line after the Header, no section separator is required or checked,
 even if multiple empty lines follow the Header.
 
 The first nonempty line and everything after it are classified as Body or Footer using the heuristic below.
 If a Footer starts after the first nonempty line,
 the consecutive empty lines immediately before its start must number exactly one.
-Otherwise, `section-separator` is reported on the first Footer line.
+If the separator is missing, `section-separator` is reported at the start of the first Footer line.
+If there are excess empty lines, it is reported at the start of the first excess empty line.
 If the Footer starts at the first nonempty line, there is no separate Body-to-Footer separator check.
 Empty lines at the end of the message are not required or limited by these section checks.
 
@@ -169,7 +171,7 @@ A line may produce both a whitespace diagnostic and a control-character diagnost
 bidirectional formatting controls `U+202A`–`U+202E`, and bidirectional isolate controls `U+2066`–`U+2069`.
 Tabs and standalone CRs are included.
 LF line separators and CRs consumed as part of CRLF are not present in the lines being checked.
-The Rule reports at most once per line, even if that line contains multiple forbidden characters.
+The Rule reports each forbidden character separately, so a line can have multiple diagnostics.
 
 ## Display width and diagnostics
 
