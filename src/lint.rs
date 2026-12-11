@@ -1,3 +1,6 @@
+use std::ops::Range;
+
+use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::config::{Config, Severity};
@@ -5,6 +8,8 @@ use crate::config::{Config, Severity};
 #[derive(Debug)]
 pub struct Diagnostic {
     pub line: usize,
+    /// Half-open UTF-8 byte range in the original input; empty for an insertion point.
+    pub range: Range<usize>,
     pub rule: &'static str,
     pub severity: Severity,
     pub message: String,
@@ -91,17 +96,89 @@ fn forbidden_control(c: char) -> bool {
         || ('\u{2066}'..='\u{2069}').contains(&c)
 }
 
+// unicode-width 0.2.2 evaluates strings right-to-left. ASCII letters and the
+// selected kana and CJK ideographs always produce DEFAULT state in both modes,
+// regardless of the following state. They are neither presentation-sequence
+// bases nor ligature/solidus-transparent. Thus a grapheme starting with one
+// separates prefix measurements, even if it contains subsequent marks. These
+// ranges must be rechecked if unicode-width changes. Other grapheme boundaries
+// need not separate measurements: ligatures can cross them through arbitrarily
+// many combining characters.
+fn width_overflow_start(text: &str, limit: usize, cjk: bool) -> Option<usize> {
+    // Lines contain no LF, so ASCII characters are each one column and one
+    // grapheme, including a standalone CR.
+    if text.is_ascii() {
+        return (limit < text.len()).then_some(limit);
+    }
+
+    // Bound repeated measurements even when no safe reset occurs. A single
+    // oversized grapheme also takes this path instead of being remeasured.
+    const MAX_SEGMENT_BYTES: usize = 256;
+    let mut segment_start = 0;
+    let mut base = 0;
+    let mut previous = 0;
+    let mut boundary = None;
+    for (start, cluster) in text.grapheme_indices(true) {
+        let first = cluster.chars().next().unwrap();
+        if first.is_ascii_alphabetic()
+            || matches!(first, '\u{3041}'..='\u{3096}' | '\u{30a1}'..='\u{30fa}' | '\u{4e00}'..='\u{9fff}')
+        {
+            segment_start = start;
+            base = previous;
+        }
+        let end = start + cluster.len();
+        if end - segment_start > MAX_SEGMENT_BYTES {
+            return None;
+        }
+        let segment = &text[segment_start..end];
+        let current = base
+            + if cjk {
+                segment.width_cjk()
+            } else {
+                segment.width()
+            };
+        if current < previous {
+            return None;
+        }
+        if current > limit && boundary.is_none() {
+            boundary = Some(start);
+        }
+        previous = current;
+    }
+    boundary
+}
+
 struct Linter<'a> {
     config: &'a Config,
     diagnostics: Vec<Diagnostic>,
+    lines: &'a [Line<'a>],
 }
 
 impl Linter<'_> {
     fn report(&mut self, line: usize, rule: &'static str, message: impl Into<String>) {
+        let range = self
+            .lines
+            .binary_search_by_key(&line, |item| item.number)
+            .ok()
+            .map_or(0..0, |index| {
+                let item = self.lines[index];
+                item.offset..item.offset + item.text().len()
+            });
+        self.report_range(line, rule, message, range);
+    }
+
+    fn report_range(
+        &mut self,
+        line: usize,
+        rule: &'static str,
+        message: impl Into<String>,
+        range: Range<usize>,
+    ) {
         let settings = &self.config.rules[rule];
         if settings.enabled {
             self.diagnostics.push(Diagnostic {
                 line,
+                range,
                 rule,
                 severity: settings.severity,
                 message: message.into(),
@@ -120,8 +197,19 @@ impl Linter<'_> {
             text.width()
         };
         if let Some(threshold) = settings.thresholds.iter().rev().find(|t| width > t.limit) {
+            let start =
+                width_overflow_start(text, threshold.limit, self.config.ambiguous_width == 2)
+                    .unwrap_or(0);
             self.diagnostics.push(Diagnostic {
                 line,
+                range: self
+                    .lines
+                    .binary_search_by_key(&line, |item| item.number)
+                    .ok()
+                    .map_or(0..0, |index| {
+                        let offset = self.lines[index].offset;
+                        offset + start..offset + text.len()
+                    }),
                 rule,
                 severity: threshold.severity,
                 message: format!("display width {width} exceeds {}", threshold.limit),
@@ -133,6 +221,7 @@ impl Linter<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Line<'a> {
     number: usize,
+    offset: usize,
     // The raw text excludes LF but retains the CR of a CRLF ending.
     raw: &'a str,
     has_lf: bool,
@@ -152,17 +241,24 @@ fn input_lines(input: &str) -> Vec<Line<'_>> {
     if input.is_empty() {
         return vec![Line {
             number: 1,
+            offset: 0,
             raw: "",
             has_lf: false,
         }];
     }
+    let mut offset = 0;
     input
         .split_inclusive('\n')
         .enumerate()
-        .map(|(index, line)| Line {
-            number: index + 1,
-            raw: line.strip_suffix('\n').unwrap_or(line),
-            has_lf: line.ends_with('\n'),
+        .map(|(index, line)| {
+            let start = offset;
+            offset += line.len();
+            Line {
+                number: index + 1,
+                offset: start,
+                raw: line.strip_suffix('\n').unwrap_or(line),
+                has_lf: line.ends_with('\n'),
+            }
         })
         .collect()
 }
@@ -189,6 +285,7 @@ fn filtered_lines<'a>(
 }
 
 /// Lints the original input without removing comments or scissors lines.
+/// Diagnostic ranges are half-open UTF-8 byte offsets into `input`.
 pub fn lint(input: &str, config: &Config) -> Vec<Diagnostic> {
     lint_lines(&input_lines(input), config)
 }
@@ -196,7 +293,9 @@ pub fn lint(input: &str, config: &Config) -> Vec<Diagnostic> {
 /// Lints input after optionally removing comment lines and cutting at scissors.
 ///
 /// Matching uses the supplied literal prefix and the original line endings.
-/// Diagnostics retain their one-based line numbers in the original input.
+/// Diagnostics retain their one-based line numbers and half-open UTF-8 byte
+/// ranges in the original input. If every line is filtered, the Header format
+/// diagnostic (when enabled) has range `0..0`.
 pub fn lint_filtered(
     input: &str,
     config: &Config,
@@ -214,13 +313,16 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
     let mut linter = Linter {
         config,
         diagnostics: Vec::new(),
+        lines,
     };
     let all_filtered = lines.is_empty();
     let header = lines.first().copied().unwrap_or(Line {
         number: 1,
+        offset: 0,
         raw: "",
         has_lf: false,
     });
+    let header_offset = header.offset;
     let header_line = header.number;
     let header = header.text();
 
@@ -263,11 +365,22 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         return Vec::new();
     }
 
-    if header.trim() != header {
-        linter.report(
+    let leading = header.len() - header.trim_start().len();
+    let trailing = header.trim_end().len();
+    if leading > 0 {
+        linter.report_range(
             header_line,
             "header-trim",
             "header has leading or trailing whitespace",
+            header_offset..header_offset + leading,
+        );
+    }
+    if trailing < header.len() && trailing >= leading {
+        linter.report_range(
+            header_line,
+            "header-trim",
+            "header has leading or trailing whitespace",
+            header_offset + trailing..header_offset + header.len(),
         );
     }
     linter.width(header_line, "header-max-width", header);
@@ -277,32 +390,53 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
             .iter()
             .any(|kind| kind.eq_ignore_ascii_case(parsed.kind))
         {
-            linter.report(header_line, "type-enum", "type is not in the allowed list");
+            linter.report_range(
+                header_line,
+                "type-enum",
+                "type is not in the allowed list",
+                header_offset..header_offset + parsed.kind.len(),
+            );
         }
         if parsed.kind.bytes().any(|b| b.is_ascii_uppercase()) {
-            linter.report(header_line, "type-case", "type must be lowercase");
+            linter.report_range(
+                header_line,
+                "type-case",
+                "type must be lowercase",
+                header_offset..header_offset + parsed.kind.len(),
+            );
         }
         if parsed.scope.is_none() {
-            linter.report(header_line, "scope-required", "scope is required");
+            let pos = header_offset + parsed.kind.len();
+            linter.report_range(header_line, "scope-required", "scope is required", pos..pos);
         }
         if let Some(scope) = parsed.scope
             && let Some(allowed) = &config.allowed_scopes
             && !allowed.iter().any(|value| value == scope)
         {
-            linter.report(
+            let start = header_offset + parsed.kind.len() + 1;
+            linter.report_range(
                 header_line,
                 "scope-enum",
                 "scope is not in the allowed list",
+                start..start + scope.len(),
             );
         }
         if parsed.subject.is_empty() {
-            linter.report(header_line, "subject-empty", "subject must not be empty");
+            let pos = header_offset + header.len();
+            linter.report_range(
+                header_line,
+                "subject-empty",
+                "subject must not be empty",
+                pos..pos,
+            );
         }
         if parsed.subject.ends_with('.') {
-            linter.report(
+            let end = header_offset + header.len();
+            linter.report_range(
                 header_line,
                 "subject-full-stop",
                 "subject must not end with a full stop",
+                end - 1..end,
             );
         }
     } else {
@@ -319,18 +453,20 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
 
     for (index, line) in lines.iter().enumerate() {
         let text = line.text();
-        if text.chars().any(forbidden_control) {
-            linter.report(
+        for (pos, c) in text.char_indices().filter(|(_, c)| forbidden_control(*c)) {
+            linter.report_range(
                 line.number,
                 "control-character",
                 "line contains a forbidden control character",
+                line.offset + pos..line.offset + pos + c.len_utf8(),
             );
         }
         if index > 0 && text.trim_end() != text {
-            linter.report(
+            linter.report_range(
                 line.number,
                 "line-trailing-whitespace",
                 "line has trailing whitespace",
+                line.offset + text.trim_end().len()..line.offset + text.len(),
             );
         }
     }
@@ -338,10 +474,12 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
     let first_content = (1..lines.len()).find(|&i| !lines[i].text().is_empty());
     if let Some(first) = first_content {
         if first != 2 {
-            linter.report(
-                lines[first].number,
+            let line = if first > 2 { lines[2] } else { lines[first] };
+            linter.report_range(
+                line.number,
                 "section-separator",
                 "header and following section must be separated by one empty line",
+                line.offset..line.offset,
             );
         }
         let footer = (first..lines.len()).find(|&i| {
@@ -357,10 +495,16 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                 separator_start -= 1;
             }
             if start - separator_start != 1 {
-                linter.report(
-                    lines[start].number,
+                let line = if start - separator_start > 1 {
+                    lines[separator_start + 1]
+                } else {
+                    lines[start]
+                };
+                linter.report_range(
+                    line.number,
                     "section-separator",
                     "body and footer must be separated by one empty line",
+                    line.offset..line.offset,
                 );
             }
         }
@@ -646,7 +790,7 @@ mod tests {
         );
         assert_eq!(
             filtered_rules("feat: change\n\n# note\n\nbody\n"),
-            vec![(5, "section-separator", Severity::Error)]
+            vec![(4, "section-separator", Severity::Error)]
         );
         assert_eq!(
             filtered_rules("feat: change\n\nbody\n# note\nRefs: value\n"),

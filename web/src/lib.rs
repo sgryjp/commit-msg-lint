@@ -9,7 +9,7 @@ pub fn default_config() -> Result<String, String> {
 }
 
 /// Lints `message` with JSONC `config` (empty means defaults) and returns a JSON array of
-/// `{line, rule, severity, message}` objects.
+/// `{line, rule, severity, message, from, to}` objects. Positions are UTF-16 offsets.
 #[wasm_bindgen(js_name = lint)]
 pub fn lint_message(message: &str, config: &str) -> Result<String, String> {
     let config = if config.trim().is_empty() {
@@ -22,6 +22,8 @@ pub fn lint_message(message: &str, config: &str) -> Result<String, String> {
         .map(|d| {
             json!({
                 "line": d.line,
+                "from": message[..d.range.start].encode_utf16().count(),
+                "to": message[..d.range.end].encode_utf16().count(),
                 "rule": d.rule,
                 "severity": d.severity.to_string(),
                 "message": d.message,

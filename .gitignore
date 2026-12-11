@@ -3,3 +3,7 @@
 # Local spec and ticket artifacts
 .scratch/
 site/pkg/
+site/app.js
+node_modules/
+test-results/
+playwright-report/

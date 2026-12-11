@@ -7,6 +7,9 @@
 <style>
   body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
   textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
+  #message { border: 1px solid #767676; }
+  #message .cm-editor { min-height: 10rem; }
+  #result button { text-align: left; font: inherit; color: inherit; }
   .error { color: #b00020; }
   .warning { color: #9a6700; }
 </style>
@@ -19,8 +22,9 @@
   <a href="https://github.com/sgryjp/commit-msg-lint/blob/main/docs/references/configuration.md">Configuration reference</a> ·
   <a href="https://github.com/sgryjp/commit-msg-lint/blob/main/docs/references/lint-rules.md">Lint Rules reference</a>
 </p>
-<h2><label for="message">Commit message</label></h2>
-<textarea id="message" rows="8">feat: add parser</textarea>
+<h2 id="message-label">Commit message</h2>
+<div id="message"></div>
+<p>Open the editor diagnostics panel with Ctrl-Shift-M (Cmd-Shift-M on macOS).</p>
 <h2><label for="config">Configuration (JSONC, optional)</label></h2>
 <p>Defaults are shown below. Leave this empty to use the default configuration.
   By default, recognized merge, revert, and autosquash messages are skipped by all checks, including
@@ -29,45 +33,6 @@
 <p><button id="reset-config" type="button" disabled>Reset configuration to defaults</button></p>
 <h2>Diagnostics</h2>
 <ul id="result"></ul>
-<script type="module">
-import init, { defaultConfig, lint } from "./pkg/commit_msg_lint_web.js";
-
-const message = document.getElementById("message");
-const config = document.getElementById("config");
-const resetConfig = document.getElementById("reset-config");
-const result = document.getElementById("result");
-
-function render() {
-  result.replaceChildren();
-  const add = (text, cls) => {
-    const li = document.createElement("li");
-    li.textContent = text;
-    if (cls) li.className = cls;
-    result.append(li);
-  };
-  try {
-    const diagnostics = JSON.parse(lint(message.value, config.value));
-    if (diagnostics.length === 0) add("No problems found.");
-    for (const d of diagnostics) {
-      add(`${d.line}: ${d.severity}[${d.rule}] ${d.message}`, d.severity);
-    }
-  } catch (e) {
-    add(String(e), "error");
-  }
-}
-
-await init();
-const defaults = defaultConfig();
-config.value = defaults;
-config.disabled = false;
-message.addEventListener("input", render);
-config.addEventListener("input", render);
-resetConfig.addEventListener("click", () => {
-  config.value = defaults;
-  render();
-});
-resetConfig.disabled = false;
-render();
-</script>
+<script type="module" src="./app.js"></script>
 </body>
 </html>

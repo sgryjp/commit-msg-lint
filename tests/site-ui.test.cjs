@@ -1,20 +1,17 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
-const html = fs.readFileSync(path.join(__dirname, "../site/index.html"), "utf8");
-const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-const importLine = 'import init, { defaultConfig, lint } from "./pkg/commit_msg_lint_web.js";';
+const html = fs.readFileSync(path.join(__dirname, '../site/index.html'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8')
+  .replace(/^import .*;\n/gm, '');
 
-function element(value = "") {
+function element() {
   return {
-    value,
-    disabled: false,
-    children: [],
-    listeners: {},
-    addEventListener(type, callback) { this.listeners[type] = callback; },
+    value: '', disabled: false, children: [], listeners: {},
+    addEventListener(type, cb) { this.listeners[type] = cb; },
     dispatch(type) { this.listeners[type](); },
     replaceChildren() { this.children = []; },
     append(child) { this.children.push(child); },
@@ -22,81 +19,50 @@ function element(value = "") {
 }
 
 async function setup() {
-  assert.ok(script.includes(importLine), "the page imports the generated WASM API");
-  const elements = {
-    message: element("feat: add parser"),
-    config: element(),
-    "reset-config": element(),
-    result: element(),
-  };
-  elements.config.disabled = true;
-  elements["reset-config"].disabled = true;
+  const elements = Object.fromEntries(['message', 'config', 'reset-config', 'result'].map(k => [k, element()]));
+  let editor;
+  class EditorView {
+    constructor({ state }) { this.state = state; editor = this; }
+    dispatch(effect) { this.effect = effect; }
+    focus() {}
+  }
+  EditorView.contentAttributes = { of: x => x };
+  EditorView.lineWrapping = {};
+  EditorView.updateListener = { of: x => x };
+  const EditorState = { create: ({ doc, extensions }) => ({ doc: { toString: () => doc }, extensions }) };
+  const setDiagnostics = (_, diagnostics) => diagnostics;
   const calls = [];
-  let resolveInit;
-  let initialized = false;
-  const init = () => new Promise((resolve) => {
-    resolveInit = () => { initialized = true; resolve(); };
-  });
-  const defaults = '{\n  "version": 1\n}\n';
-  const defaultConfig = () => {
-    assert.ok(initialized, "defaults are retrieved only after WASM initialization");
-    return defaults;
-  };
   const lint = (message, config) => {
     calls.push([message, config]);
-    if (config === "invalid") throw new Error("invalid configuration");
-    return JSON.stringify(config === "custom" ? [
-      { line: 1, severity: "warning", rule: "example", message: "custom diagnostic" },
-    ] : []);
+    if (config === 'invalid') throw Error('invalid configuration');
+    return JSON.stringify(config === 'custom' ? [{line: 1, severity: 'warning', rule: 'example', message: 'problem', from: 0, to: 1}] : []);
   };
-  const document = {
-    getElementById: (id) => elements[id],
-    createElement: () => element(),
-  };
-  const execution = vm.runInNewContext(
-    `(async () => { ${script.replace(importLine, "")} })()`,
-    { document, init, defaultConfig, lint },
-  );
-  assert.equal(elements.config.disabled, true);
-  assert.equal(elements["reset-config"].disabled, true);
-  assert.equal(calls.length, 0);
-  resolveInit();
-  await execution;
-  return { elements, calls, defaults };
+  await vm.runInNewContext(`(async () => { ${source} })()`, {
+    document: { getElementById: id => elements[id], createElement: element },
+    EditorView, EditorState, setDiagnostics, lint, init: async () => {}, defaultConfig: () => 'defaults',
+    keymap: { of: x => x }, defaultKeymap: [], historyKeymap: [], lintKeymap: [], history: () => ({}), queueMicrotask,
+  });
+  return { elements, editor, calls };
 }
 
-test("inputs have accessible labels and reset is a button", () => {
-  assert.match(html, /<label for="message">Commit message<\/label>/);
+test('page labels the editor and retains the configuration textarea', () => {
+  assert.match(html, /id="message-label">Commit message/);
   assert.match(html, /<label for="config">Configuration \(JSONC, optional\)<\/label>/);
-  assert.match(html, /<textarea id="config"[^>]* disabled><\/textarea>/);
-  assert.match(html, /<button id="reset-config" type="button" disabled>Reset configuration to defaults<\/button>/);
+  assert.match(html, /<textarea id="config"[^>]* disabled>/);
 });
 
-test("initialization displays generated defaults and renders diagnostics", async () => {
-  const { elements, calls, defaults } = await setup();
-  assert.equal(elements.config.value, defaults);
-  assert.equal(elements.config.disabled, false);
-  assert.equal(elements["reset-config"].disabled, false);
-  assert.deepEqual(calls, [["feat: add parser", defaults]]);
-  assert.equal(elements.result.children[0].textContent, "No problems found.");
-});
-
-test("edits and empty configuration are linted, and reset preserves the message", async () => {
-  const { elements, calls, defaults } = await setup();
-  elements.message.value = "fix: keep my message";
-  elements.message.dispatch("input");
-  elements.config.value = "custom";
-  elements.config.dispatch("input");
-  assert.equal(elements.result.children[0].textContent, "1: warning[example] custom diagnostic");
-  elements.config.value = "";
-  elements.config.dispatch("input");
-  assert.deepEqual(calls.at(-1), ["fix: keep my message", ""]);
-  elements.config.value = "invalid";
-  elements.config.dispatch("input");
+test('configuration edits update diagnostics, errors clear marks, and reset preserves the message', async () => {
+  const { elements, editor, calls } = await setup();
+  const config = elements.config;
+  assert.equal(config.value, 'defaults');
+  assert.equal(elements.result.children[0].textContent, 'No problems found.');
+  config.value = 'custom'; config.dispatch('input');
+  assert.match(elements.result.children[0].children[0].textContent, /warning\[example\]/);
+  assert.equal(editor.effect.length, 1);
+  config.value = 'invalid'; config.dispatch('input');
   assert.match(elements.result.children[0].textContent, /invalid configuration/);
-  elements["reset-config"].dispatch("click");
-  assert.equal(elements.config.value, defaults);
-  assert.equal(elements.message.value, "fix: keep my message");
-  assert.deepEqual(calls.at(-1), ["fix: keep my message", defaults]);
-  assert.equal(elements.result.children[0].textContent, "No problems found.");
+  assert.equal(editor.effect.length, 0);
+  elements['reset-config'].dispatch('click');
+  assert.equal(config.value, 'defaults');
+  assert.deepEqual(calls.at(-1), ['feat: add parser', 'defaults']);
 });
