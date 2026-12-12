@@ -452,7 +452,7 @@
         },
         "section-separator": {
           "additionalProperties": false,
-          "description": "Checks that exactly one empty line separates Header, Body, and Footer.",
+          "description": "Checks Header, Body, and Footer blank-line boundaries.",
           "properties": {
             "enabled": {
               "default": true,
@@ -513,9 +513,30 @@
           },
           "type": "object"
         },
+        "trailer-empty-value": {
+          "additionalProperties": false,
+          "description": "Checks that each recognized Trailer has a nonempty value.",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "severity": {
+              "default": "error",
+              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
         "trailer-format": {
           "additionalProperties": false,
-          "description": "Checks that a Footer candidate starts with a valid Trailer.",
+          "description": "Checks separators on recognized Trailer starts and breaking-change headings.",
           "properties": {
             "enabled": {
               "default": true,
@@ -575,6 +596,25 @@
             }
           },
           "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "trailer": {
+      "additionalProperties": false,
+      "description": "Settings for recognizing Trailer blocks, not rules permitting keys.",
+      "properties": {
+        "known-keys": {
+          "default": [],
+          "description": "Additional case-insensitive keys anchoring mixed Trailer blocks.",
+          "items": {
+            "not": {
+              "pattern": "[^A-Za-z0-9-]"
+            },
+            "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "type": "object"

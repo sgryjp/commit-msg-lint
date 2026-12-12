@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add the `trailer-empty-value` Rule, reporting recognized Trailers that have no value.
+
+### Changed
+
+- Recognize Trailer blocks in the last content paragraph, with configurable known keys.
+  A `(cherry picked from commit ` line anchors recognition without being treated as a Trailer.
+  Header, Body, Footer, and breaking-change boundaries now determine separator and width diagnostics;
+  ordinary Body prose is no longer treated as a Trailer merely because it resembles one.
+
 ## [0.0.3] - 2026-11-22
 
 ### Added

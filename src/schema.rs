@@ -106,6 +106,20 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
                     }
                 }
             },
+            "trailer": {
+                "type": "object", "additionalProperties": false,
+                "description": "Settings for recognizing Trailer blocks, not rules permitting keys.",
+                "properties": {
+                    "known-keys": {
+                        "type": "array", "default": [],
+                        "items": {
+                            "type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                            "not": {"pattern": "[^A-Za-z0-9-]"}
+                        },
+                        "description": "Additional case-insensitive keys anchoring mixed Trailer blocks."
+                    }
+                }
+            },
             "rules": {
                 "type": "object", "additionalProperties": false, "properties": rules,
                 "description": "Rule overrides are validated even when the Rule is disabled."

@@ -3,7 +3,8 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::config::{Config, Severity};
+use crate::config::{Config, Severity, valid_trailer_key};
+use crate::input::{Line, filtered_lines, input_lines};
 
 #[derive(Debug)]
 pub struct Diagnostic {
@@ -59,35 +60,51 @@ fn parse_header(line: &str) -> Option<Header<'_>> {
     })
 }
 
-fn trailer_token_rest(line: &str) -> Option<&str> {
-    if let Some(rest) = line.strip_prefix("BREAKING CHANGE") {
-        return Some(rest);
+fn trailer_start(line: &str) -> Option<(&str, &str)> {
+    let colon = line.find(':')?;
+    let prefix = &line[..colon];
+    let key = prefix.trim_end_matches([' ', '\t']);
+    if !valid_trailer_key(key) {
+        return None;
     }
-    let end = line
-        .char_indices()
-        .find(|(_, c)| c.is_whitespace() || matches!(c, ':' | '#'))
-        .map_or(line.len(), |(i, _)| i);
-    (end > 0).then_some(&line[end..])
+    Some((key, &line[key.len()..]))
 }
 
-fn trailer_candidate(line: &str) -> bool {
-    let Some(rest) = trailer_token_rest(line) else {
-        return false;
-    };
-    rest.starts_with(':')
-        || rest.starts_with('#')
-        || (rest.starts_with(' ')
-            && (rest.trim_start_matches(' ').starts_with(':')
-                || rest.trim_start_matches(' ').starts_with('#')))
+fn breaking_heading(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("BREAKING CHANGE")?;
+    let delimiter = rest.trim_start_matches([' ', '\t']);
+    (!rest.is_empty() && delimiter.starts_with(':')).then_some(rest)
 }
 
-fn valid_trailer(line: &str) -> bool {
-    let Some(rest) = trailer_token_rest(line) else {
-        return false;
-    };
-    rest.strip_prefix(": ")
-        .or_else(|| rest.strip_prefix(" #"))
-        .is_some_and(|value| !value.trim().is_empty())
+// Git's `isspace` (sane-ctype) accepts only SP, HT, LF and CR; VT, FF and
+// non-ASCII whitespace are ordinary characters.
+fn is_git_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
+}
+
+#[doc(hidden)]
+pub fn is_blank_line(text: &str) -> bool {
+    text.chars().all(is_git_space)
+}
+
+#[doc(hidden)]
+pub fn starts_with_git_space(text: &str) -> bool {
+    text.chars().next().is_some_and(is_git_space)
+}
+
+const CHERRY_PICK_PREFIX: &str = "(cherry picked from commit ";
+
+#[derive(Clone, Copy)]
+enum TrailerLine<'a> {
+    Start {
+        // Retained with its original spelling for future key and style rules.
+        _key: &'a str,
+        separator_and_value: &'a str,
+    },
+    // Git's `(cherry picked from commit ` line: it anchors recognition of a mixed
+    // paragraph, but is not a Trailer and is exempt from Trailer rules.
+    CherryPick,
+    Continuation,
 }
 
 fn forbidden_control(c: char) -> bool {
@@ -216,72 +233,6 @@ impl Linter<'_> {
             });
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Line<'a> {
-    number: usize,
-    offset: usize,
-    // The raw text excludes LF but retains the CR of a CRLF ending.
-    raw: &'a str,
-    has_lf: bool,
-}
-
-impl<'a> Line<'a> {
-    fn text(self) -> &'a str {
-        if self.has_lf {
-            self.raw.strip_suffix('\r').unwrap_or(self.raw)
-        } else {
-            self.raw
-        }
-    }
-}
-
-fn input_lines(input: &str) -> Vec<Line<'_>> {
-    if input.is_empty() {
-        return vec![Line {
-            number: 1,
-            offset: 0,
-            raw: "",
-            has_lf: false,
-        }];
-    }
-    let mut offset = 0;
-    input
-        .split_inclusive('\n')
-        .enumerate()
-        .map(|(index, line)| {
-            let start = offset;
-            offset += line.len();
-            Line {
-                number: index + 1,
-                offset: start,
-                raw: line.strip_suffix('\n').unwrap_or(line),
-                has_lf: line.ends_with('\n'),
-            }
-        })
-        .collect()
-}
-
-fn filtered_lines<'a>(
-    input: &'a str,
-    comment_prefix: &str,
-    strip_comments: bool,
-    cut_scissors: bool,
-) -> Vec<Line<'a>> {
-    const SCISSORS: &str = " ------------------------ >8 ------------------------";
-    let mut lines = input_lines(input);
-    if cut_scissors
-        && let Some(index) = lines
-            .iter()
-            .position(|line| line.has_lf && line.raw.strip_prefix(comment_prefix) == Some(SCISSORS))
-    {
-        lines.truncate(index);
-    }
-    if strip_comments {
-        lines.retain(|line| !line.raw.starts_with(comment_prefix));
-    }
-    lines
 }
 
 /// Lints the original input without removing comments or scissors lines.
@@ -471,52 +422,108 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         }
     }
 
-    let first_content = (1..lines.len()).find(|&i| !lines[i].text().is_empty());
+    let blank = |i: usize| is_blank_line(lines[i].text());
+    let first_content = (1..lines.len()).find(|&i| !blank(i));
     if let Some(first) = first_content {
-        if first != 2 {
+        let mut trailer_lines = vec![None; lines.len()];
+        let end = (first..lines.len()).rfind(|&i| !blank(i)).unwrap() + 1;
+        let start = (first..end).rfind(|&i| blank(i)).map_or(first, |i| i + 1);
+        let headings: Vec<_> = (first..end)
+            .filter(|&i| {
+                first > 1
+                    && (i == first || blank(i - 1))
+                    && breaking_heading(lines[i].text()).is_some()
+            })
+            .collect();
+        if first > 1 && headings.binary_search(&start).is_err() {
+            let mut starts = 0;
+            let mut unconsumed = 0;
+            let mut known = false;
+            let mut continuing = false;
+            for i in start..end {
+                let text = lines[i].text();
+                if text.starts_with(CHERRY_PICK_PREFIX) {
+                    starts += 1;
+                    known = true;
+                    trailer_lines[i] = Some(TrailerLine::CherryPick);
+                    continuing = true;
+                } else if let Some((key, separator_and_value)) = trailer_start(text) {
+                    starts += 1;
+                    known |= ["Signed-off-by", "Co-authored-by"]
+                        .iter()
+                        .any(|known| key.eq_ignore_ascii_case(known))
+                        || config
+                            .trailer_known_keys
+                            .iter()
+                            .any(|known| key.eq_ignore_ascii_case(known));
+                    trailer_lines[i] = Some(TrailerLine::Start {
+                        _key: key,
+                        separator_and_value,
+                    });
+                    continuing = true;
+                } else if continuing && starts_with_git_space(text) {
+                    trailer_lines[i] = Some(TrailerLine::Continuation);
+                } else {
+                    unconsumed += 1;
+                    continuing = false;
+                }
+            }
+            if starts == 0 || (unconsumed != 0 && (!known || starts * 4 < starts + unconsumed)) {
+                trailer_lines.fill(None);
+            }
+        }
+        for &i in &headings {
+            let rest = breaking_heading(lines[i].text()).unwrap();
+            if rest != ":" && !rest.starts_with(": ") {
+                linter.report(
+                    lines[i].number,
+                    "trailer-format",
+                    "invalid breaking change separator",
+                );
+            }
+        }
+        if first == 1 || (first > 2 && trailer_lines[first].is_none()) {
             let line = if first > 2 { lines[2] } else { lines[first] };
             linter.report_range(
                 line.number,
                 "section-separator",
-                "header and following section must be separated by one empty line",
+                "header and body must be separated by one blank line",
                 line.offset..line.offset,
             );
         }
-        let footer = (first..lines.len()).find(|&i| {
-            valid_trailer(lines[i].text())
-                || (trailer_candidate(lines[i].text())
-                    && (i == first || lines[i - 1].text().is_empty()))
-        });
-        if let Some(start) = footer
-            && start > first
-        {
-            let mut separator_start = start;
-            while separator_start > first && lines[separator_start - 1].text().is_empty() {
-                separator_start -= 1;
-            }
-            if start - separator_start != 1 {
-                let line = if start - separator_start > 1 {
-                    lines[separator_start + 1]
-                } else {
-                    lines[start]
-                };
+        if let Some(start) = (first..end).find(|&i| trailer_lines[i].is_some()) {
+            if start > first && !blank(start - 1) {
                 linter.report_range(
-                    line.number,
+                    lines[start].number,
                     "section-separator",
-                    "body and footer must be separated by one empty line",
-                    line.offset..line.offset,
+                    "body and footer must be separated by at least one blank line",
+                    lines[start].offset..lines[start].offset,
                 );
             }
         }
-        let mut trailer_started = false;
         for (index, line) in lines.iter().enumerate().skip(first) {
             let text = line.text();
-            if footer.is_some_and(|start| index >= start) {
+            if first > 1 && headings.binary_search(&index).is_ok() {
+                linter.width(line.number, "body-max-width", text);
+            } else if let Some(trailer) = trailer_lines[index] {
                 linter.width(line.number, "footer-max-width", text);
-                if valid_trailer(text) {
-                    trailer_started = true;
-                } else if !trailer_started && index == footer.unwrap() {
-                    linter.report(line.number, "trailer-format", "invalid trailer");
+                if let TrailerLine::Start {
+                    separator_and_value,
+                    ..
+                } = trailer
+                {
+                    if separator_and_value != ":" && !separator_and_value.starts_with(": ") {
+                        linter.report(line.number, "trailer-format", "invalid trailer separator");
+                    }
+                    // A continuation line is nonblank, so it always supplies a value.
+                    let continued = matches!(
+                        trailer_lines.get(index + 1),
+                        Some(Some(TrailerLine::Continuation))
+                    );
+                    let first_value = separator_and_value.split_once(':').map_or("", |(_, v)| v);
+                    if !continued && first_value.chars().all(is_git_space) {
+                        linter.report(line.number, "trailer-empty-value", "trailer has no value");
+                    }
                 }
             } else {
                 linter.width(line.number, "body-max-width", text);
@@ -587,7 +594,7 @@ mod tests {
                 vec![
                     (1, "header-format", Severity::Error),
                     (2, "section-separator", Severity::Error),
-                    (6, "footer-max-width", Severity::Error),
+                    (6, "body-max-width", Severity::Error),
                 ],
             ),
             (true, false, vec![(6, "body-max-width", Severity::Error)]),
@@ -793,7 +800,7 @@ mod tests {
             vec![(4, "section-separator", Severity::Error)]
         );
         assert_eq!(
-            filtered_rules("feat: change\n\nbody\n# note\nRefs: value\n"),
+            filtered_rules("feat: change\n\nbody\n# note\nSigned-off-by: name\n"),
             vec![(5, "section-separator", Severity::Error)]
         );
         assert_eq!(
@@ -869,9 +876,8 @@ mod tests {
                 (4, "control-character", Severity::Error),
                 (4, "line-trailing-whitespace", Severity::Error),
                 (4, "section-separator", Severity::Error),
-                (6, "footer-max-width", Severity::Error),
+                (6, "body-max-width", Severity::Error),
                 (6, "line-trailing-whitespace", Severity::Error),
-                (6, "section-separator", Severity::Error),
             ]
         );
     }
@@ -927,10 +933,7 @@ mod tests {
         );
         assert_eq!(
             rules("feat: change\nbody\nRefs: value"),
-            vec![
-                (2, "section-separator", Severity::Error),
-                (3, "section-separator", Severity::Error),
-            ]
+            vec![(2, "section-separator", Severity::Error)]
         );
         assert!(rules("feat: change\n\nbody\n\nRefs: value\ncontinued").is_empty());
     }
@@ -980,12 +983,9 @@ mod tests {
     }
 
     #[test]
-    fn trailer_tokens_can_contain_unicode_and_non_whitespace_characters() {
+    fn non_ascii_and_punctuation_tokens_remain_body() {
         assert!(rules("feat: change\n\nレビュー: 完了\nreviewed_by: name").is_empty());
-        assert_eq!(
-            rules("feat: change\n\nレビュー:値"),
-            vec![(3, "trailer-format", Severity::Error)]
-        );
+        assert!(rules("feat: change\n\nレビュー:値").is_empty());
     }
 
     #[test]

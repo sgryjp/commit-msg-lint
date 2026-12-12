@@ -14,7 +14,8 @@ feat(parser)!: support multiple inputs
 Explain the change and its motivation.
 
 BREAKING CHANGE: callers must provide a list
-Refs #123
+
+Refs: issue 123
 ```
 
 ## Input and lines
@@ -34,8 +35,8 @@ A standalone CR is not normalized and is checked as a forbidden control characte
 Apart from comment and scissors filtering, the CLI performs no trimming, Git cleanup, or Unicode normalization.
 In particular, filtering does not add blank lines or remove surviving blank lines as whitespace cleanup.
 
-An **empty line** in the section rules has zero characters.
-A line containing spaces or other whitespace is not empty.
+A **blank line** in the section rules is empty or contains only spaces, tabs and carriage returns (Git's `isspace`).
+Independent whitespace and control-character Rules still apply.
 Header, Body, Footer, and separators are determined from the remaining logical lines.
 The first remaining line is the Header, even if it is empty.
 Diagnostics retain their one-based line numbers from the original input.
@@ -92,73 +93,49 @@ For example, `FIX:bad.` fails `header-format`; it does not also report `type-cas
 
 ## Sections and separators
 
-After the Header, the linter finds the first nonempty line.
-If one exists, it must be the third logical line: exactly one empty line must separate it from the Header.
-If the separator is missing, `section-separator` is reported at the start of that first nonempty line.
-If there are excess empty lines, it is reported at the start of the first excess empty line.
-If there is no nonempty line after the Header, no section separator is required or checked,
-even if multiple empty lines follow the Header.
-
-The first nonempty line and everything after it are classified as Body or Footer using the heuristic below.
-If a Footer starts after the first nonempty line,
-the consecutive empty lines immediately before its start must number exactly one.
-If the separator is missing, `section-separator` is reported at the start of the first Footer line.
-If there are excess empty lines, it is reported at the start of the first excess empty line.
-If the Footer starts at the first nonempty line, there is no separate Body-to-Footer separator check.
-Empty lines at the end of the message are not required or limited by these section checks.
+The Header is the first logical line.
+A Header-only message needs no separator.
+When Body content follows, exactly one blank line must separate it from the Header;
+missing separators report `section-separator` on the first Body line,
+while excess blank lines report it on the first excess blank line.
+A Footer can follow the Header directly after one or more blank lines, or follow the Body after at least one blank line.
+Trailing blank lines do not affect recognition of the final content paragraph.
 
 ## Footer and Trailer detection
 
-The linter scans from the first nonempty line after the Header and chooses the first line that is either:
+Only the last nonblank paragraph after the Header is considered for ordinary Trailers.
+A Trailer start is unindented, with ASCII alphanumeric key segments joined by single hyphens, optional spaces or tabs,
+and a colon.
+Its first value may be empty.
+Immediately following lines beginning with a space, tab or carriage return (Git's `isspace`) continue that Trailer.
+Other lines are unconsumed prose; scanning resumes after them.
+The form `Refs #123` is not an ordinary Trailer.
+A line beginning with `(cherry picked from commit ` is not a Trailer, but, as in Git,
+it counts as a known start for recognizing a mixed paragraph and is checked only for Footer width.
 
-1. A valid Trailer, anywhere in the scan, including immediately after a Body line; or
-2. A Trailer candidate that is the first nonempty line after the Header or immediately follows an empty line.
+The paragraph is recognized if all its lines are Trailer starts or continuations,
+or if at least one start has a known key and starts make up at least 25% of starts plus unconsumed lines.
+Continuations do not count toward the threshold.
+`Signed-off-by` and `Co-authored-by` are built-in known keys; `trailer.known-keys` adds project keys.
+Matching is ASCII case-insensitive; recognizing a key does not make it allowed or required by a Lint Rule.
+This intentionally recognizes an all-Trailer paragraph with unfamiliar keys,
+while requiring a known key to keep incidental `Note:` prose from becoming a Footer.
+In an accepted mixed paragraph, unconsumed lines remain Body and only Trailer lines receive Footer width checks.
+Prose immediately before the first Trailer causes a `section-separator` diagnostic on that Trailer.
+In a rejected paragraph all lines remain Body.
+`trailer-format` checks recognized starts for a colon followed by a space or an empty value; for example,
+`Refs:value` and `Refs : value` have invalid separators.
+`trailer-empty-value` separately reports a Trailer whose start line and continuation lines carry no value.
 
-That line starts the Footer; every later line belongs to the Footer.
-Lines before it are Body.
-If no line qualifies, all content after the Header is Body.
-This classification is independent of whether `trailer-format`, `section-separator`, or the width Rules are enabled.
-
-To recognize a Trailer, the linter first identifies a token and the text immediately after it:
-
-- If the line starts with the exact, case-sensitive text `BREAKING CHANGE`, that entire prefix is the token,
-  even if more token-like characters immediately follow it.
-- Otherwise, the token is the nonempty initial run of characters before the first Unicode whitespace character, `:`,
-  or `#`.
-  It can contain Unicode and punctuation; it is not restricted to ASCII letters or hyphens.
-
-A **valid Trailer** has either `: ` (colon and one ASCII space) or ` #`
-(one ASCII space and a hash)
-immediately after the token, followed by a value that is not empty after trimming Unicode whitespace.
-The value may contain additional spaces or other characters.
-Examples include `Refs: issue 123`, `Refs #123`, `レビュー: 完了`, and `BREAKING CHANGE: reason`.
-
-A **Trailer candidate** has a nonempty token followed immediately by `:` or `#`,
-or by one or more ASCII spaces and then `:` or `#`.
-It need not have a valid separator or value.
-For example, `Refs:#123`, `Refs#123`, `Refs : value`, and `Refs: ` are candidates but not valid Trailers.
-Whitespace other than ASCII space between the token and delimiter does not make a candidate.
-The special `BREAKING CHANGE` prefix is case-sensitive: for example,
-`BREAKING CHANGELOG: value` is not recognized as a Trailer, because the text after that prefix starts with `LOG`,
-not a delimiter.
-
-If the first Footer line is an invalid candidate, `trailer-format` is reported on that line.
-Later lines are not required to be valid Trailers: they can be continuation text, empty lines,
-or malformed Trailer-like lines, even before a valid Trailer appears.
-They still receive the applicable width, trailing-whitespace, and control-character checks.
-In particular:
-
-```text
-feat: change
-
-Body text
-Refs:#123
-```
-
-Here `Refs:#123` remains Body because it is an invalid candidate immediately after a nonempty Body line.
-Replacing it with `Refs: value` starts a Footer there and reports a missing Body-to-Footer separator.
-Inserting an empty line before `Refs:#123` instead starts a Footer and reports `trailer-format`.
-Once a Footer starts, even a later `Refs:#123` is not independently validated as a Trailer.
+An unindented, case-sensitive `BREAKING CHANGE` followed by a colon marker at the beginning of a post-Header paragraph
+is a breaking-change heading, distinct from ordinary Trailers.
+A bare `BREAKING CHANGE` phrase, `BREAKING CHANGE #123` and `BREAKING CHANGELOG:` remain Body text.
+The valid separator is a colon followed by one ASCII space;
+recognizable departures such as `BREAKING CHANGE:x` report `trailer-format`.
+Its explanation can contain unindented lines and internal blank lines; the heading and explanation lines use Body width.
+The explanation ends before a blank-separated final paragraph independently recognized as a Trailer block.
+Thus `Refs: value` in the same paragraph remains explanation.
+`BREAKING-CHANGE` is instead an ordinary Trailer, with ordinary continuation behavior.
 
 ## Whitespace and controls
 
@@ -185,8 +162,8 @@ By default, Header width above 50 columns is a warning and above 72 is an error;
 Body and Footer lines above 72 columns are errors.
 A width equal to a limit is allowed.
 Each width Rule reports at most one diagnostic per line, using the severity of the highest exceeded threshold.
-Footer width applies to every line from the detected Footer start onward, not only valid Trailers;
-Body width applies to preceding Body lines.
+Footer width applies to recognized ordinary Trailer lines;
+Body width applies to unconsumed prose and breaking-change headings and explanations.
 See the [Lint Rules reference](lint-rules.md) for threshold overrides and the other Rule defaults.
 
 Diagnostics are sorted by line number and then Rule ID.

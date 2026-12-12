@@ -20,6 +20,39 @@ fn check(validator: &jsonschema::Validator, value: &Value, expected: bool) {
 }
 
 #[test]
+fn trailer_recognition_keys_match_the_ordinary_key_grammar() {
+    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    let defaults: Value = serde_json::from_str(&Config::default_json().unwrap()).unwrap();
+    assert_eq!(defaults["trailer"]["known-keys"], json!([]));
+    check(&validator, &defaults, true);
+    for invalid in [
+        json!({"version": 1, "trailer": null}),
+        json!({"version": 1, "trailer": {"known-keys": null}}),
+        json!({"version": 1, "trailer": {"known-keys": [null]}}),
+        json!({"version": 1, "trailer": {"unknown": []}}),
+    ] {
+        check(&validator, &invalid, false);
+    }
+    for (key, valid) in [
+        ("Project-123", true),
+        ("a", true),
+        ("", false),
+        ("-key", false),
+        ("key--part", false),
+        ("key-", false),
+        ("key name", false),
+        ("é", false),
+        ("key\n", false),
+    ] {
+        check(
+            &validator,
+            &json!({"version": 1, "trailer": {"known-keys": [key]}}),
+            valid,
+        );
+    }
+}
+
+#[test]
 fn schema_is_valid_draft7_deterministic_described_and_synchronized() {
     let output = config_schema_json().unwrap();
     assert_eq!(output, config_schema_json().unwrap());

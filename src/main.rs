@@ -1,7 +1,10 @@
 mod cli_policy;
 mod history;
+mod input;
+mod recognition;
 
-use clap::Parser;
+use clap::error::{ContextKind, ContextValue};
+use clap::{CommandFactory, Parser};
 use commit_msg_lint::{config, lint, schema};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -39,6 +42,10 @@ struct Arguments {
         help = "Treat Lint Rule warnings as failures without changing their severity."
     )]
     strict: bool,
+    #[arg(long, hide = true)]
+    debug_parse: bool,
+    #[arg(long, hide = true, requires = "debug_parse", value_parser = parse_trailer_key)]
+    debug_trailer_key: Vec<String>,
     #[arg(
         long,
         help = "Print agent-oriented usage guidance and exit. Cannot be combined with other options."
@@ -54,6 +61,42 @@ struct Arguments {
         help = "Print the configuration JSON Schema and exit. Cannot be combined with other options."
     )]
     print_config_schema: bool,
+}
+
+fn parse_trailer_key(key: &str) -> Result<String, String> {
+    if key.is_empty()
+        || key.starts_with([' ', '\t'])
+        || key.contains([
+            ':', '\r', '\n', '\u{000b}', '\u{000c}', '\u{0085}', '\u{2028}', '\u{2029}',
+        ])
+    {
+        return Err("trailer key must be nonempty, contain no colon or line break, and not start with space or tab".to_owned());
+    }
+    Ok(key.to_owned())
+}
+
+#[derive(serde::Serialize)]
+struct DebugReport<'a> {
+    source: &'a str,
+    registered_keys: &'a [String],
+    #[serde(flatten)]
+    result: recognition::Result,
+}
+
+fn write_debug_report(
+    source: &str,
+    lines: &[input::Line<'_>],
+    keys: &[String],
+) -> Result<(), String> {
+    let report = DebugReport {
+        source,
+        registered_keys: keys,
+        result: recognition::recognize(lines, keys),
+    };
+    let mut json = serde_json::to_string(&report)
+        .map_err(|error| format!("cannot serialize debug report: {error}"))?;
+    json.push('\n');
+    write_stdout(&json, "debug report")
 }
 
 fn discover_config() -> Result<Option<PathBuf>, String> {
@@ -115,7 +158,38 @@ fn run() -> Result<u8, String> {
         }
     }
 
-    let args = Arguments::parse();
+    let args = Arguments::try_parse().unwrap_or_else(|mut error| {
+        if matches!(
+            error.get(ContextKind::SuggestedArg),
+            Some(ContextValue::String(suggestion))
+                if suggestion == "--debug-parse" || suggestion == "--debug-trailer-key"
+        ) {
+            let uses_debug_options = raw_args.iter().take_while(|arg| *arg != "--").any(|arg| {
+                arg.to_str().is_some_and(|arg| {
+                    arg == "--debug-parse"
+                        || arg == "--debug-trailer-key"
+                        || arg.starts_with("--debug-parse=")
+                        || arg.starts_with("--debug-trailer-key=")
+                })
+            });
+            if !uses_debug_options {
+                let command = Arguments::command();
+                let public_args = command.get_arguments().filter(|arg| {
+                    !matches!(arg.get_id().as_str(), "debug_parse" | "debug_trailer_key")
+                });
+                let public_command = clap::Command::new("commit-msg-lint")
+                    .bin_name("commit-msg-lint")
+                    .version(env!("CARGO_PKG_VERSION"))
+                    .args(public_args.cloned());
+                if let Err(public_error) = public_command.try_get_matches_from(std::env::args_os())
+                {
+                    public_error.exit();
+                }
+            }
+            error.remove(ContextKind::SuggestedArg);
+        }
+        error.exit()
+    });
     if args.print_config_schema {
         let schema = schema::config_schema_json()
             .map_err(|error| format!("cannot serialize configuration schema: {error}"))?;
@@ -135,7 +209,13 @@ fn run() -> Result<u8, String> {
 
     if let Some(revision) = args.commits.as_deref() {
         let config = load_config(args.config)?;
-        return history::lint_commits(revision, &config, args.strict);
+        return history::lint_commits(
+            revision,
+            &config,
+            args.strict,
+            args.debug_parse
+                .then_some(args.debug_trailer_key.as_slice()),
+        );
     }
 
     let policy = cli_policy::FilterPolicy::from_environment()?;
@@ -169,6 +249,11 @@ fn run() -> Result<u8, String> {
             source, diagnostic.line, diagnostic.severity, diagnostic.rule, diagnostic.message
         );
         failed |= diagnostic.severity == config::Severity::Error || args.strict;
+    }
+    if args.debug_parse {
+        let lines =
+            input::filtered_lines(&input, &prefix, policy.strip_comments, policy.cut_scissors);
+        write_debug_report(&source, &lines, &args.debug_trailer_key)?;
     }
     Ok(u8::from(failed))
 }

@@ -35,8 +35,7 @@ fn separators_mark_the_insertion_point_or_first_excess_empty_line() {
     for (input, range) in [
         ("feat: ok\nbody", 9..9),
         ("feat: ok\n\n\nbody", 10..10),
-        ("feat: ok\n\nbody\nRefs: x", 15..15),
-        ("feat: ok\n\nbody\n\n\nRefs: x", 16..16),
+        ("feat: ok\n\nbody\nSigned-off-by: x", 15..15),
     ] {
         let diagnostics = lint(input, &Config::default());
         assert_eq!(
