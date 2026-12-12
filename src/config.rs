@@ -121,10 +121,10 @@ define_rules! {
     "header-trim" => Standard, "Checks that the Header has no leading or trailing whitespace.";
     "subject-full-stop" => Standard, "Checks that the Subject does not end in a period.";
     "header-max-width" => HeaderWidth, "Checks Header width in Display Columns.";
-    "section-separator" => Standard, "Checks that exactly one empty line separates Header, Body, and Footer.";
+    "section-separator" => Standard, "Checks Header, Body, and Footer blank-line boundaries.";
     "body-max-width" => LineWidth, "Checks the width of each Body line in Display Columns.";
     "footer-max-width" => LineWidth, "Checks the width of each Footer line in Display Columns.";
-    "trailer-format" => Standard, "Checks that a Footer candidate starts with a valid Trailer.";
+    "trailer-format" => Standard, "Checks separators on recognized Trailer starts and breaking-change headings.";
     "line-trailing-whitespace" => Standard, "Checks that Body and Footer lines have no trailing whitespace.";
     "control-character" => Standard, "Checks lines for forbidden control or bidirectional characters.";
 }
@@ -205,6 +205,7 @@ pub struct Config {
     pub allowed_scopes: Option<Vec<String>>,
     pub ambiguous_width: usize,
     pub ignore: Ignore,
+    pub trailer_known_keys: Vec<String>,
     pub rules: BTreeMap<String, Rule>,
 }
 
@@ -234,6 +235,7 @@ impl Default for Config {
             allowed_scopes: None,
             ambiguous_width: 1,
             ignore: Ignore::default(),
+            trailer_known_keys: Vec::new(),
             rules,
         }
     }
@@ -256,8 +258,23 @@ struct RawConfig {
     display_width: DisplayWidth,
     #[serde(default)]
     ignore: Ignore,
+    #[serde(default)]
+    trailer: TrailerConfig,
     #[serde(default, with = "serde_with::rust::maps_duplicate_key_is_error")]
     rules: BTreeMap<String, RawRule>,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+struct TrailerConfig {
+    known_keys: Vec<String>,
+}
+
+pub(crate) fn valid_trailer_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.split('-').all(|segment| {
+            !segment.is_empty() && segment.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -346,6 +363,9 @@ impl Config {
                 ambiguous_width: Some(config.ambiguous_width),
             },
             ignore: config.ignore,
+            trailer: TrailerConfig {
+                known_keys: config.trailer_known_keys,
+            },
             rules,
         })
     }
@@ -359,6 +379,15 @@ impl Config {
 
         let mut config = Self::default();
         config.ignore = raw.ignore;
+        if raw
+            .trailer
+            .known_keys
+            .iter()
+            .any(|key| !valid_trailer_key(key))
+        {
+            return Err("trailer known-keys must contain only valid Trailer keys".into());
+        }
+        config.trailer_known_keys = raw.trailer.known_keys;
         if let Some(types) = raw.conventional.types {
             config.types = types;
         }

@@ -120,7 +120,9 @@ See [Display width and diagnostics](message-format.md#display-width-and-diagnost
 ### `section-separator`
 
 - **Default:** enabled, error
-- **Checks:** Exactly one empty line separates Header, Body, and Footer.
+- **Checks:** Exactly one blank line separates Header and Body;
+  one or more blank lines separate a Trailer block from preceding content.
+  A Header-only message needs no separator.
 
 See [Sections and separators](message-format.md#sections-and-separators) for details.
 
@@ -143,7 +145,7 @@ See [Display width and diagnostics](message-format.md#display-width-and-diagnost
 ### `trailer-format`
 
 - **Default:** enabled, error
-- **Checks:** A Footer candidate starts with a valid Trailer.
+- **Checks:** Recognized Trailer starts and breaking-change headings use the expected colon separator.
 
 See [Footer and Trailer detection](message-format.md#footer-and-trailer-detection) for details.
 

@@ -2456,7 +2456,7 @@ fn diagnostics_are_sorted_and_newline_encodings_are_equivalent() {
     assert!(messages[0].contains(":1: error[header-format]"));
     assert!(messages[1].contains(":2: error[line-trailing-whitespace]"));
     assert!(messages[2].contains(":2: error[section-separator]"));
-    assert!(messages[3].contains(":4: error[trailer-format]"));
+    assert_eq!(messages.len(), 3);
 }
 
 #[test]
@@ -2722,7 +2722,27 @@ fn filtered_diagnostics_keep_source_lines_width_severity_order_and_strict_behavi
     assert!(lines[0].contains(":2: error[header-format]"));
     assert!(lines[1].contains(":4: error[line-trailing-whitespace]"));
     assert!(lines[2].contains(":4: error[section-separator]"));
-    assert!(lines[3].contains(":6: error[trailer-format]"));
+    assert_eq!(lines.len(), 3);
+}
+
+#[test]
+fn configured_known_trailer_warning_respects_filtering_and_strict_mode() {
+    let dir = TestDir::new();
+    fs::write(
+        dir.0.join("rules.jsonc"),
+        r#"{"version":1,"trailer":{"known-keys":["Project-ID"]},"rules":{"section-separator":{"severity":"warning"}}}"#,
+    )
+    .unwrap();
+    let message = b"# comment\nfeat: change\n\nprose\n# comment\nproject-id: value\n";
+    for (args, code) in [
+        (&["--config", "rules.jsonc"][..], 0),
+        (&["--config", "rules.jsonc", "--strict"][..], 1),
+    ] {
+        let output = dir.command(args, message);
+        assert_eq!(output.status.code(), Some(code), "{}", stderr(&output));
+        assert!(stderr(&output).contains("<stdin>:6: warning[section-separator]"));
+        assert_eq!(stderr(&output).lines().count(), 1);
+    }
 }
 
 #[test]

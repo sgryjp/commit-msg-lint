@@ -452,7 +452,7 @@
         },
         "section-separator": {
           "additionalProperties": false,
-          "description": "Checks that exactly one empty line separates Header, Body, and Footer.",
+          "description": "Checks Header, Body, and Footer blank-line boundaries.",
           "properties": {
             "enabled": {
               "default": true,
@@ -515,7 +515,7 @@
         },
         "trailer-format": {
           "additionalProperties": false,
-          "description": "Checks that a Footer candidate starts with a valid Trailer.",
+          "description": "Checks separators on recognized Trailer starts and breaking-change headings.",
           "properties": {
             "enabled": {
               "default": true,
@@ -575,6 +575,25 @@
             }
           },
           "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "trailer": {
+      "additionalProperties": false,
+      "description": "Settings for recognizing Trailer blocks, not rules permitting keys.",
+      "properties": {
+        "known-keys": {
+          "default": [],
+          "description": "Additional case-insensitive keys anchoring mixed Trailer blocks.",
+          "items": {
+            "not": {
+              "pattern": "[^A-Za-z0-9-]"
+            },
+            "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "type": "object"

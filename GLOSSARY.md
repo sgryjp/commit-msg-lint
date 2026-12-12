@@ -32,13 +32,21 @@ An optional free-form section that explains or supplements the Header.
 _Avoid_: description, message
 
 **Footer**:
-An optional section of structured supplementary information, made up of one or more Trailers and
-placed after the Header or Body.
+An optional structured section containing one or more Trailers, placed after the Header or Body.
+Unconsumed prose remains part of the Body.
 _Avoid_: metadata
 
 **Trailer**:
-A structured item in the Footer consisting of a token and a value.
+A structured item in the Footer consisting of a key (also called a token) and a value.
 _Avoid_: footer entry
+
+**Trailer block**:
+A paragraph recognized as containing one or more Trailers; unconsumed prose remains part of the Body.
+_Avoid_: Footer candidate
+
+**Breaking-change heading**:
+The case-sensitive `BREAKING CHANGE` heading that introduces a free-form explanation of an incompatible change.
+_Avoid_: breaking-change Trailer
 
 **Conventional Commits Footer**:
 Structured supplementary information in a commit message as defined by the Conventional Commits

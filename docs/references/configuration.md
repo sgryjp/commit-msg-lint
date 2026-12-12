@@ -88,6 +88,9 @@ Explicit `--config` bypasses configuration discovery, not necessarily the separa
   "display-width": {
     "ambiguous-width": 2,
   },
+  "trailer": {
+    "known-keys": ["Project-ID"],
+  },
   "rules": {
     // Warn at 51 columns and error at 73 columns.
     "header-max-width": {
@@ -110,6 +113,16 @@ The minimal configuration file is:
 ```json
 { "version": 1 }
 ```
+
+## Trailer recognition
+
+The optional `trailer.known-keys` array registers additional keys for recognizing mixed Trailer blocks.
+It defaults to an empty array, in addition to the built-in `Signed-off-by` and `Co-authored-by` keys.
+Each key must consist of ASCII alphanumeric segments joined by single hyphens.
+Matching is ASCII case-insensitive; registration does not itself require or permit a key.
+Git configuration does not alter this registry.
+Registration only anchors mixed-block recognition; it does not make a key allowed or required by a Lint Rule.
+See [Trailer detection](message-format.md#footer-and-trailer-detection) for the recognition threshold.
 
 ## Ignored messages
 
