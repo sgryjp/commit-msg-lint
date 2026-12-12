@@ -215,72 +215,6 @@ impl Linter<'_> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Line<'a> {
-    number: usize,
-    offset: usize,
-    // The raw text excludes LF but retains the CR of a CRLF ending.
-    raw: &'a str,
-    has_lf: bool,
-}
-
-impl<'a> Line<'a> {
-    fn text(self) -> &'a str {
-        if self.has_lf {
-            self.raw.strip_suffix('\r').unwrap_or(self.raw)
-        } else {
-            self.raw
-        }
-    }
-}
-
-fn input_lines(input: &str) -> Vec<Line<'_>> {
-    if input.is_empty() {
-        return vec![Line {
-            number: 1,
-            offset: 0,
-            raw: "",
-            has_lf: false,
-        }];
-    }
-    let mut offset = 0;
-    input
-        .split_inclusive('\n')
-        .enumerate()
-        .map(|(index, line)| {
-            let start = offset;
-            offset += line.len();
-            Line {
-                number: index + 1,
-                offset: start,
-                raw: line.strip_suffix('\n').unwrap_or(line),
-                has_lf: line.ends_with('\n'),
-            }
-        })
-        .collect()
-}
-
-fn filtered_lines<'a>(
-    input: &'a str,
-    comment_prefix: &str,
-    strip_comments: bool,
-    cut_scissors: bool,
-) -> Vec<Line<'a>> {
-    const SCISSORS: &str = " ------------------------ >8 ------------------------";
-    let mut lines = input_lines(input);
-    if cut_scissors
-        && let Some(index) = lines
-            .iter()
-            .position(|line| line.has_lf && line.raw.strip_prefix(comment_prefix) == Some(SCISSORS))
-    {
-        lines.truncate(index);
-    }
-    if strip_comments {
-        lines.retain(|line| !line.raw.starts_with(comment_prefix));
-    }
-    lines
-}
-
 /// Lints the original input without removing comments or scissors lines.
 /// Diagnostic ranges are half-open UTF-8 byte offsets into `input`.
 pub fn lint(input: &str, config: &Config) -> Vec<Diagnostic> {
@@ -524,19 +458,22 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                 );
             }
         }
-        if first == 1 || (first != 2 && trailer_lines[first].is_none()) {
-            linter.report(
-                lines[first].number,
+        if first == 1 || (first > 2 && trailer_lines[first].is_none()) {
+            let line = if first > 2 { lines[2] } else { lines[first] };
+            linter.report_range(
+                line.number,
                 "section-separator",
                 "header and body must be separated by one blank line",
+                line.offset..line.offset,
             );
         }
         if let Some(start) = (first..end).find(|&i| trailer_lines[i].is_some()) {
             if start > first && !blank(start - 1) {
-                linter.report(
+                linter.report_range(
                     lines[start].number,
                     "section-separator",
                     "body and footer must be separated by at least one blank line",
+                    lines[start].offset..lines[start].offset,
                 );
             }
         }

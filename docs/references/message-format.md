@@ -95,7 +95,8 @@ For example, `FIX:bad.` fails `header-format`; it does not also report `type-cas
 
 The Header is the first logical line. A Header-only message needs no separator.
 When Body content follows, exactly one blank line must separate it from the Header;
-missing or excess blank lines report `section-separator` on the first Body line.
+missing separators report `section-separator` on the first Body line,
+while excess blank lines report it on the first excess blank line.
 A Footer can follow the Header directly after one or more blank lines,
 or follow the Body after at least one blank line.
 Trailing blank lines do not affect recognition of the final content paragraph.

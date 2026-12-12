@@ -70,7 +70,7 @@ fn breaking_change_heading_uses_body_width_and_bare_phrase_remains_body() {
 fn breaking_change_headings_require_one_header_separator_and_check_each_delimiter() {
     assert_eq!(
         diagnostics("feat: change\n\n\nBREAKING CHANGE: detail\n"),
-        vec![(4, "section-separator", Severity::Error)]
+        vec![(3, "section-separator", Severity::Error)]
     );
     assert_eq!(
         diagnostics("feat: change\n\nBREAKING CHANGE: detail\n\nBREAKING CHANGE:x\n"),
@@ -82,7 +82,7 @@ fn breaking_change_headings_require_one_header_separator_and_check_each_delimite
 fn rejected_trailer_candidate_is_body_and_needs_exactly_one_header_blank() {
     assert_eq!(
         diagnostics("feat: change\n\n\nNote: prose\nmore prose\n"),
-        vec![(4, "section-separator", Severity::Error)]
+        vec![(3, "section-separator", Severity::Error)]
     );
 }
 
@@ -123,7 +123,7 @@ fn blanks_and_terminal_newlines_define_boundaries_without_phantom_body() {
     }
     assert_eq!(
         diagnostics("feat: change\n\n\nbody"),
-        vec![(4, "section-separator", Severity::Error)]
+        vec![(3, "section-separator", Severity::Error)]
     );
     assert_eq!(
         diagnostics("feat: change\n \nbody"),
