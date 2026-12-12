@@ -149,6 +149,15 @@ See [Display width and diagnostics](message-format.md#display-width-and-diagnost
 
 See [Footer and Trailer detection](message-format.md#footer-and-trailer-detection) for details.
 
+### `trailer-empty-value`
+
+- **Default:** enabled, error
+- **Checks:** Each recognized Trailer has a value.
+  A value on the start line or any continuation line is enough.
+
+Unconsumed prose and `BREAKING CHANGE` headings are not checked.
+See [Footer and Trailer detection](message-format.md#footer-and-trailer-detection) for details.
+
 ### `line-trailing-whitespace`
 
 - **Default:** enabled, error

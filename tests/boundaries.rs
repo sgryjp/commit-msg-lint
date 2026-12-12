@@ -292,11 +292,83 @@ fn footer_width_uses_configured_ambiguous_width_and_warning_severity() {
 
 #[test]
 fn malformed_breaking_heading_delimiters_are_recognized_at_paragraph_start() {
-    for heading in ["BREAKING CHANGE  : text", "BREAKING CHANGE #123"] {
+    for heading in ["BREAKING CHANGE  : text"] {
         assert_eq!(
             diagnostics(&format!("feat: change\n\n{heading}\n")),
             vec![(3, "trailer-format", Severity::Error)],
             "{heading}"
         );
     }
+}
+
+#[test]
+fn blank_lines_and_continuations_follow_git_isspace() {
+    // Unicode whitespace is not blank, so the Header-Body separator is missing.
+    assert_eq!(
+        diagnostics("feat: change\n\u{3000}\nbody\n")
+            .iter()
+            .filter(|d| d.1 == "section-separator")
+            .count(),
+        1
+    );
+    // A tab continues a Trailer value (the tab itself is reported by the
+    // control-character rule), so no separator is demanded before it.
+    let rules: Vec<_> = diagnostics("feat: change\n\nFoo: A\n\tmore\n")
+        .into_iter()
+        .map(|d| d.1)
+        .collect();
+    assert!(!rules.contains(&"section-separator"));
+}
+
+#[test]
+fn breaking_change_hash_is_body_text() {
+    assert!(diagnostics("feat: change\n\nBREAKING CHANGE #123\n").is_empty());
+}
+
+#[test]
+fn empty_trailer_values_are_reported_unless_continued() {
+    let rules = |input: &str| -> Vec<(usize, &'static str)> {
+        diagnostics(input)
+            .into_iter()
+            .filter(|d| d.1 == "trailer-empty-value")
+            .map(|d| (d.0, d.1))
+            .collect()
+    };
+    assert_eq!(
+        rules("feat: change\n\nRefs:\n"),
+        vec![(3, "trailer-empty-value")]
+    );
+    assert_eq!(
+        rules("feat: change\n\nRefs: \n"),
+        vec![(3, "trailer-empty-value")]
+    );
+    assert_eq!(
+        rules("feat: change\n\nSigned-off-by: A\nRefs:\n"),
+        vec![(4, "trailer-empty-value")]
+    );
+    assert!(rules("feat: change\n\nRefs: #1\n").is_empty());
+    assert!(rules("feat: change\n\nRefs:\n #1\n").is_empty());
+    // Prose is not a Trailer, and a breaking-change heading is not an ordinary Trailer.
+    assert!(rules("feat: change\n\nNote: x\nplain prose\nmore prose\nmore\n").is_empty());
+    assert!(rules("feat: change\n\nBREAKING CHANGE:\n").is_empty());
+}
+
+#[test]
+fn cherry_pick_line_anchors_recognition_without_being_a_trailer() {
+    let pick = "(cherry picked from commit 0123456789abcdef0123456789abcdef01234567)";
+    let rules = |input: &str| -> Vec<(usize, &'static str)> {
+        diagnostics(input).into_iter().map(|d| (d.0, d.1)).collect()
+    };
+    // With the anchor, the unknown `Foo:` start is a Footer: the missing
+    // separator is reported where prose precedes the first Trailer.
+    assert_eq!(
+        rules(&format!(
+            "feat: change\n\nprose1\nprose2\nFoo: bar\n{pick}\n"
+        )),
+        vec![(5, "section-separator")]
+    );
+    // Without it, the paragraph has no known key and stays Body.
+    assert!(rules("feat: change\n\nprose1\nprose2\nFoo: bar\nprose3\n").is_empty());
+    // The line itself gets no Trailer diagnostics.
+    assert!(rules(&format!("feat: change\n\n{pick}\n")).is_empty());
 }

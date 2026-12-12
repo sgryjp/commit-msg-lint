@@ -35,7 +35,7 @@ A standalone CR is not normalized and is checked as a forbidden control characte
 Apart from comment and scissors filtering, the CLI performs no trimming, Git cleanup, or Unicode normalization.
 In particular, filtering does not add blank lines or remove surviving blank lines as whitespace cleanup.
 
-A **blank line** in the section rules is empty or contains only whitespace.
+A **blank line** in the section rules is empty or contains only spaces, tabs and carriage returns (Git's `isspace`).
 Independent whitespace and control-character Rules still apply.
 Header, Body, Footer, and separators are determined from the remaining logical lines.
 The first remaining line is the Header, even if it is empty.
@@ -93,12 +93,12 @@ For example, `FIX:bad.` fails `header-format`; it does not also report `type-cas
 
 ## Sections and separators
 
-The Header is the first logical line. A Header-only message needs no separator.
+The Header is the first logical line.
+A Header-only message needs no separator.
 When Body content follows, exactly one blank line must separate it from the Header;
 missing separators report `section-separator` on the first Body line,
 while excess blank lines report it on the first excess blank line.
-A Footer can follow the Header directly after one or more blank lines,
-or follow the Body after at least one blank line.
+A Footer can follow the Header directly after one or more blank lines, or follow the Body after at least one blank line.
 Trailing blank lines do not affect recognition of the final content paragraph.
 
 ## Footer and Trailer detection
@@ -107,9 +107,11 @@ Only the last nonblank paragraph after the Header is considered for ordinary Tra
 A Trailer start is unindented, with ASCII alphanumeric key segments joined by single hyphens, optional spaces or tabs,
 and a colon.
 Its first value may be empty.
-Immediately following lines beginning with an ASCII space continue that Trailer.
+Immediately following lines beginning with a space, tab or carriage return (Git's `isspace`) continue that Trailer.
 Other lines are unconsumed prose; scanning resumes after them.
 The form `Refs #123` is not an ordinary Trailer.
+A line beginning with `(cherry picked from commit ` is not a Trailer, but, as in Git,
+it counts as a known start for recognizing a mixed paragraph and is checked only for Footer width.
 
 The paragraph is recognized if all its lines are Trailer starts or continuations,
 or if at least one start has a known key and starts make up at least 25% of starts plus unconsumed lines.
@@ -123,10 +125,11 @@ Prose immediately before the first Trailer causes a `section-separator` diagnost
 In a rejected paragraph all lines remain Body.
 `trailer-format` checks recognized starts for a colon followed by a space or an empty value; for example,
 `Refs:value` and `Refs : value` have invalid separators.
+`trailer-empty-value` separately reports a Trailer whose start line and continuation lines carry no value.
 
-An unindented, case-sensitive `BREAKING CHANGE` followed by a colon
-or `#` marker at the beginning of a post-Header paragraph is a breaking-change heading, distinct from ordinary Trailers.
-A bare `BREAKING CHANGE` phrase and `BREAKING CHANGELOG:` remain Body text.
+An unindented, case-sensitive `BREAKING CHANGE` followed by a colon marker at the beginning of a post-Header paragraph
+is a breaking-change heading, distinct from ordinary Trailers.
+A bare `BREAKING CHANGE` phrase, `BREAKING CHANGE #123` and `BREAKING CHANGELOG:` remain Body text.
 The valid separator is a colon followed by one ASCII space;
 recognizable departures such as `BREAKING CHANGE:x` report `trailer-format`.
 Its explanation can contain unindented lines and internal blank lines; the heading and explanation lines use Body width.

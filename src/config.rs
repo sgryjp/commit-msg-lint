@@ -125,6 +125,7 @@ define_rules! {
     "body-max-width" => LineWidth, "Checks the width of each Body line in Display Columns.";
     "footer-max-width" => LineWidth, "Checks the width of each Footer line in Display Columns.";
     "trailer-format" => Standard, "Checks separators on recognized Trailer starts and breaking-change headings.";
+    "trailer-empty-value" => Standard, "Checks that each recognized Trailer has a nonempty value.";
     "line-trailing-whitespace" => Standard, "Checks that Body and Footer lines have no trailing whitespace.";
     "control-character" => Standard, "Checks lines for forbidden control or bidirectional characters.";
 }
@@ -473,6 +474,7 @@ mod tests {
             ("body-max-width", true, true, true),
             ("footer-max-width", true, true, true),
             ("trailer-format", true, true, false),
+            ("trailer-empty-value", true, true, false),
             ("line-trailing-whitespace", true, true, false),
             ("control-character", true, true, false),
         ];

@@ -73,8 +73,26 @@ fn trailer_start(line: &str) -> Option<(&str, &str)> {
 fn breaking_heading(line: &str) -> Option<&str> {
     let rest = line.strip_prefix("BREAKING CHANGE")?;
     let delimiter = rest.trim_start_matches([' ', '\t']);
-    (!rest.is_empty() && (delimiter.starts_with(':') || delimiter.starts_with('#'))).then_some(rest)
+    (!rest.is_empty() && delimiter.starts_with(':')).then_some(rest)
 }
+
+// Git's `isspace` (sane-ctype) accepts only SP, HT, LF and CR; VT, FF and
+// non-ASCII whitespace are ordinary characters.
+fn is_git_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
+}
+
+#[doc(hidden)]
+pub fn is_blank_line(text: &str) -> bool {
+    text.chars().all(is_git_space)
+}
+
+#[doc(hidden)]
+pub fn starts_with_git_space(text: &str) -> bool {
+    text.chars().next().is_some_and(is_git_space)
+}
+
+const CHERRY_PICK_PREFIX: &str = "(cherry picked from commit ";
 
 #[derive(Clone, Copy)]
 enum TrailerLine<'a> {
@@ -82,8 +100,10 @@ enum TrailerLine<'a> {
         // Retained with its original spelling for future key and style rules.
         _key: &'a str,
         separator_and_value: &'a str,
-        _is_breaking_change: bool,
     },
+    // Git's `(cherry picked from commit ` line: it anchors recognition of a mixed
+    // paragraph, but is not a Trailer and is exempt from Trailer rules.
+    CherryPick,
     Continuation,
 }
 
@@ -402,7 +422,7 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         }
     }
 
-    let blank = |i: usize| lines[i].text().trim().is_empty();
+    let blank = |i: usize| is_blank_line(lines[i].text());
     let first_content = (1..lines.len()).find(|&i| !blank(i));
     if let Some(first) = first_content {
         let mut trailer_lines = vec![None; lines.len()];
@@ -422,7 +442,12 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
             let mut continuing = false;
             for i in start..end {
                 let text = lines[i].text();
-                if let Some((key, separator_and_value)) = trailer_start(text) {
+                if text.starts_with(CHERRY_PICK_PREFIX) {
+                    starts += 1;
+                    known = true;
+                    trailer_lines[i] = Some(TrailerLine::CherryPick);
+                    continuing = true;
+                } else if let Some((key, separator_and_value)) = trailer_start(text) {
                     starts += 1;
                     known |= ["Signed-off-by", "Co-authored-by"]
                         .iter()
@@ -434,10 +459,9 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                     trailer_lines[i] = Some(TrailerLine::Start {
                         _key: key,
                         separator_and_value,
-                        _is_breaking_change: key.eq_ignore_ascii_case("BREAKING-CHANGE"),
                     });
                     continuing = true;
-                } else if continuing && text.starts_with(' ') {
+                } else if continuing && starts_with_git_space(text) {
                     trailer_lines[i] = Some(TrailerLine::Continuation);
                 } else {
                     unconsumed += 1;
@@ -490,6 +514,15 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                 {
                     if separator_and_value != ":" && !separator_and_value.starts_with(": ") {
                         linter.report(line.number, "trailer-format", "invalid trailer separator");
+                    }
+                    // A continuation line is nonblank, so it always supplies a value.
+                    let continued = matches!(
+                        trailer_lines.get(index + 1),
+                        Some(Some(TrailerLine::Continuation))
+                    );
+                    let first_value = separator_and_value.split_once(':').map_or("", |(_, v)| v);
+                    if !continued && first_value.chars().all(is_git_space) {
+                        linter.report(line.number, "trailer-empty-value", "trailer has no value");
                     }
                 }
             } else {

@@ -77,7 +77,7 @@ pub(crate) fn recognize(lines: &[Line<'_>], keys: &[String]) -> Result {
     let mut continuing = false;
     for line in candidate {
         let text = line.text();
-        if continuing && text.starts_with([' ', '\t']) {
+        if continuing && commit_msg_lint::lint::starts_with_git_space(text) {
             git.items
                 .last_mut()
                 .unwrap()
