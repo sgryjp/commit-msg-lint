@@ -178,6 +178,7 @@ fn run() -> Result<u8, String> {
                     !matches!(arg.get_id().as_str(), "debug_parse" | "debug_trailer_key")
                 });
                 let public_command = clap::Command::new("commit-msg-lint")
+                    .bin_name("commit-msg-lint")
                     .version(env!("CARGO_PKG_VERSION"))
                     .args(public_args.cloned());
                 if let Err(public_error) = public_command.try_get_matches_from(std::env::args_os())
