@@ -104,6 +104,7 @@ Prefix overrides for Git-independent preprocessing or stable agent execution rem
 
 - [CLI filtering policy and Git prefix resolution](../../src/cli_policy.rs)
 - [Filtering, parsing, and linting](../../src/lint.rs)
+- [Trailer recognition](../../src/lint/trailer.rs)
 - [CLI integration](../../src/main.rs)
 - [CLI tests](../../tests/cli.rs)
 - [Git hook tests](../../tests/git_hook.rs)

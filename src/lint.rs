@@ -396,11 +396,11 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
 
     let blank = |i: usize| is_blank_line(lines[i].text());
     if let Some(recognition) = trailer::recognize(lines, &config.trailer_known_keys) {
-        let first = recognition.first;
-        let trailer_lines = &recognition.lines;
+        let first = recognition.first_content;
+        let trailer_lines = &recognition.trailer_lines;
         let headings = &recognition.headings;
         for heading in headings {
-            if !trailer::valid_separator(heading.separator, heading.value) {
+            if !heading.valid_separator() {
                 linter.report(
                     lines[heading.index].number,
                     "trailer-format",
@@ -417,7 +417,7 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                 line.offset..line.offset,
             );
         }
-        if let Some(start) = (first..lines.len()).find(|&i| trailer_lines[i].is_some())
+        if let Some(start) = recognition.first_trailer_line
             && start > first
             && !blank(start - 1)
         {
@@ -438,12 +438,10 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
             } else if let Some(trailer) = &trailer_lines[index] {
                 linter.width(line.number, "footer-max-width", text);
                 if let TrailerLine::Start(trailer) = trailer {
-                    let first_value = trailer.values[0];
-                    if !trailer::valid_separator(trailer.separator, first_value) {
+                    if !trailer.valid_separator() {
                         linter.report(line.number, "trailer-format", "invalid trailer separator");
                     }
-                    // A continuation line is nonblank, so it always supplies a value.
-                    if trailer.values.len() == 1 && first_value.chars().all(is_git_space) {
+                    if trailer.has_empty_value() {
                         linter.report(line.number, "trailer-empty-value", "trailer has no value");
                     }
                 }

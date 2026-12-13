@@ -1,7 +1,7 @@
 use crate::config::valid_trailer_key;
 use crate::input::Line;
 
-use super::{is_blank_line, starts_with_git_space};
+use super::{is_blank_line, is_git_space, starts_with_git_space};
 
 const CHERRY_PICK_PREFIX: &str = "(cherry picked from commit ";
 const BUILTIN_KNOWN_KEYS: &[&str] = &[
@@ -23,10 +23,22 @@ pub(super) struct Trailer<'a> {
     // Retain original spelling for future rules.
     pub key: &'a str,
     pub separator: &'a str,
-    // The first value follows the colon; subsequent values are complete continuation lines.
-    pub values: Vec<&'a str>,
+    pub first_value: &'a str,
+    // Complete continuation lines, including their leading whitespace.
+    pub continuation_values: Vec<&'a str>,
 }
 
+impl Trailer<'_> {
+    pub fn valid_separator(&self) -> bool {
+        valid_separator(self.separator, self.first_value)
+    }
+
+    pub fn has_empty_value(&self) -> bool {
+        self.continuation_values.is_empty() && self.first_value.chars().all(is_git_space)
+    }
+}
+
+// A line classified as part of a trailer block, not necessarily a trailer itself.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum TrailerLine<'a> {
     Start(Trailer<'a>),
@@ -38,15 +50,25 @@ pub(super) enum TrailerLine<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Heading<'a> {
     pub index: usize,
+    // Retained for breaking-change rules; current rules validate only the delimiter.
     #[allow(dead_code)]
     pub key: &'a str,
     pub separator: &'a str,
     pub value: &'a str,
 }
 
+impl Heading<'_> {
+    pub fn valid_separator(&self) -> bool {
+        valid_separator(self.separator, self.value)
+    }
+}
+
+// Indices refer to the filtered input, not original line numbers. Each entry in
+// trailer_lines corresponds to an input line; None includes unconsumed prose.
 pub(super) struct Recognition<'a> {
-    pub first: usize,
-    pub lines: Vec<Option<TrailerLine<'a>>>,
+    pub first_content: usize,
+    pub first_trailer_line: Option<usize>,
+    pub trailer_lines: Vec<Option<TrailerLine<'a>>>,
     pub headings: Vec<Heading<'a>>,
 }
 
@@ -59,7 +81,8 @@ fn trailer_start(line: &str) -> Option<Trailer<'_>> {
     Some(Trailer {
         key,
         separator: &line[key.len()..=colon],
-        values: vec![&line[colon + 1..]],
+        first_value: &line[colon + 1..],
+        continuation_values: Vec::new(),
     })
 }
 
@@ -79,7 +102,18 @@ fn breaking_heading(line: &str, index: usize) -> Option<Heading<'_>> {
     })
 }
 
-// The result uses indices into the filtered input, retaining borrowed source text.
+fn is_known_key(key: &str, additional: &[String]) -> bool {
+    BUILTIN_KNOWN_KEYS
+        .iter()
+        .copied()
+        .chain(additional.iter().map(String::as_str))
+        .any(|known| key.eq_ignore_ascii_case(known))
+}
+
+// A mixed block needs a known anchor and at least one start per four
+// non-continuation lines.
+const MIXED_BLOCK_RATIO: usize = 4;
+
 pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[String]) -> Option<Recognition<'a>> {
     let blank = |i: usize| is_blank_line(lines[i].text());
     let first = (1..lines.len()).find(|&i| !blank(i))?;
@@ -89,89 +123,124 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[String]) -> Option
         .filter(|&i| first > 1 && (i == first || blank(i - 1)))
         .filter_map(|i| breaking_heading(lines[i].text(), i))
         .collect();
-    let mut trailer_lines: Vec<Option<TrailerLine<'a>>> =
-        std::iter::repeat_with(|| None).take(lines.len()).collect();
-    if first > 1 && !headings.iter().any(|heading| heading.index == start) {
-        let mut starts = 0;
-        let mut unconsumed = 0;
-        let mut known = false;
-        let mut continuing = false;
-        let mut current_trailer = None;
-        for i in start..end {
-            let text = lines[i].text();
-            if text.starts_with(CHERRY_PICK_PREFIX) {
-                starts += 1;
-                known = true;
-                trailer_lines[i] = Some(TrailerLine::CherryPick);
-                continuing = true;
-                current_trailer = None;
-            } else if let Some(trailer) = trailer_start(text) {
-                starts += 1;
-                known |= BUILTIN_KNOWN_KEYS
-                    .iter()
-                    .any(|known| trailer.key.eq_ignore_ascii_case(known))
-                    || known_keys
-                        .iter()
-                        .any(|known| trailer.key.eq_ignore_ascii_case(known));
-                trailer_lines[i] = Some(TrailerLine::Start(trailer));
-                continuing = true;
-                current_trailer = Some(i);
-            } else if continuing && starts_with_git_space(text) {
-                if let Some(start) = current_trailer
-                    && let Some(TrailerLine::Start(trailer)) = &mut trailer_lines[start]
-                {
-                    trailer.values.push(text);
-                }
-                trailer_lines[i] = Some(TrailerLine::Continuation);
-            } else {
-                unconsumed += 1;
-                continuing = false;
-                current_trailer = None;
-            }
-        }
-        if starts == 0 || (unconsumed != 0 && (!known || starts * 4 < starts + unconsumed)) {
-            trailer_lines.iter_mut().for_each(|line| *line = None);
-        }
-    }
+    let mut trailer_lines: Vec<Option<TrailerLine<'a>>> = (0..lines.len()).map(|_| None).collect();
+    let first_trailer_line = if first > 1 && !headings.iter().any(|heading| heading.index == start)
+    {
+        classify_block(lines, start..end, known_keys, &mut trailer_lines)
+    } else {
+        None
+    };
     Some(Recognition {
-        first,
-        lines: trailer_lines,
+        first_content: first,
+        first_trailer_line,
+        trailer_lines,
         headings,
     })
 }
 
-pub(super) fn valid_separator(separator: &str, value: &str) -> bool {
+fn classify_block<'a>(
+    lines: &[Line<'a>],
+    block: std::ops::Range<usize>,
+    known_keys: &[String],
+    trailer_lines: &mut [Option<TrailerLine<'a>>],
+) -> Option<usize> {
+    let mut first_trailer_line = None;
+    let mut starts = 0;
+    let mut unconsumed = 0;
+    let mut known = false;
+    enum Continuation {
+        None,
+        CherryPick,
+        Trailer(usize),
+    }
+    let mut continuation = Continuation::None;
+    for i in block {
+        let text = lines[i].text();
+        if text.starts_with(CHERRY_PICK_PREFIX) {
+            starts += 1;
+            first_trailer_line.get_or_insert(i);
+            known = true;
+            trailer_lines[i] = Some(TrailerLine::CherryPick);
+            continuation = Continuation::CherryPick;
+        } else if let Some(trailer) = trailer_start(text) {
+            starts += 1;
+            first_trailer_line.get_or_insert(i);
+            known |= is_known_key(trailer.key, known_keys);
+            trailer_lines[i] = Some(TrailerLine::Start(trailer));
+            continuation = Continuation::Trailer(i);
+        } else if !matches!(continuation, Continuation::None) && starts_with_git_space(text) {
+            if let Continuation::Trailer(start) = continuation
+                && let Some(TrailerLine::Start(trailer)) = &mut trailer_lines[start]
+            {
+                trailer.continuation_values.push(text);
+            }
+            trailer_lines[i] = Some(TrailerLine::Continuation);
+        } else {
+            unconsumed += 1;
+            continuation = Continuation::None;
+        }
+    }
+    if starts != 0
+        && (unconsumed == 0 || (known && starts * MIXED_BLOCK_RATIO >= starts + unconsumed))
+    {
+        first_trailer_line
+    } else {
+        trailer_lines.fill_with(|| None);
+        None
+    }
+}
+
+fn valid_separator(separator: &str, value: &str) -> bool {
     separator == ":" && (value.is_empty() || value.starts_with(' '))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::input::input_lines;
+    use crate::input::{filtered_lines, input_lines};
+
+    #[test]
+    fn recognized_indices_resolve_to_original_lines_after_filtering() {
+        let input = "feat: change\n# comment\n\nprose\n# another\nRefs: value\n continuation\n";
+        let lines = filtered_lines(input, "#", true, false);
+        let result = recognize(&lines, &[]).unwrap();
+        let index = result.first_trailer_line.unwrap();
+        assert_eq!(lines[index].number, 6);
+        assert_eq!(lines[index].text(), "Refs: value");
+        let Some(TrailerLine::Start(trailer)) = &result.trailer_lines[index] else {
+            panic!("expected a trailer start");
+        };
+        assert_eq!(trailer.key, "Refs");
+        assert_eq!(trailer.first_value, " value");
+        assert_eq!(trailer.continuation_values, vec![" continuation"]);
+    }
 
     #[test]
     fn retains_original_trailer_parts_and_multiline_values_in_mixed_prose() {
         let input = "feat: change\n\nprose\nsIgNeD-oFf-bY \t: Alice\n more\n\tand more\nRefs:\n";
         let lines = input_lines(input);
         let result = recognize(&lines, &[]).unwrap();
-        assert_eq!(result.first, 2);
-        assert_eq!(result.lines[2], None);
+        assert_eq!(result.first_content, 2);
+        assert_eq!(result.first_trailer_line, Some(3));
+        assert_eq!(result.trailer_lines[2], None);
         assert_eq!(
-            result.lines[3],
+            result.trailer_lines[3],
             Some(TrailerLine::Start(Trailer {
                 key: "sIgNeD-oFf-bY",
                 separator: " \t:",
-                values: vec![" Alice", " more", "\tand more"],
+                first_value: " Alice",
+                continuation_values: vec![" more", "\tand more"],
             }))
         );
-        assert_eq!(result.lines[4], Some(TrailerLine::Continuation));
-        assert_eq!(result.lines[5], Some(TrailerLine::Continuation));
+        assert_eq!(result.trailer_lines[4], Some(TrailerLine::Continuation));
+        assert_eq!(result.trailer_lines[5], Some(TrailerLine::Continuation));
         assert_eq!(
-            result.lines[6],
+            result.trailer_lines[6],
             Some(TrailerLine::Start(Trailer {
                 key: "Refs",
                 separator: ":",
-                values: vec![""],
+                first_value: "",
+                continuation_values: vec![],
             }))
         );
     }
@@ -198,7 +267,7 @@ mod tests {
                 },
             ]
         );
-        assert!(result.lines.iter().all(Option::is_none));
+        assert!(result.trailer_lines.iter().all(Option::is_none));
     }
 
     #[test]
@@ -206,33 +275,40 @@ mod tests {
         let lines = input_lines("feat: change\n\nRefs:\n first\n second\n");
         let result = recognize(&lines, &[]).unwrap();
         assert_eq!(
-            result.lines[2],
+            result.trailer_lines[2],
             Some(TrailerLine::Start(Trailer {
                 key: "Refs",
                 separator: ":",
-                values: vec!["", " first", " second"],
+                first_value: "",
+                continuation_values: vec![" first", " second"],
             }))
         );
     }
 
     #[test]
-    fn rejects_unknown_mixed_paragraph_and_preserves_cherry_pick_continuations() {
+    fn rejects_unknown_mixed_paragraph() {
         let lines = input_lines("feat: change\n\nprose\nUnknown: value\n continuation\n");
         let result = recognize(&lines, &[]).unwrap();
-        assert!(result.lines.iter().all(Option::is_none));
+        assert_eq!(result.first_trailer_line, None);
+        assert!(result.trailer_lines.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn cherry_pick_continuations_do_not_extend_the_previous_trailer() {
         let lines = input_lines(
             "feat: change\n\nRefs: value\n(cherry picked from commit abc)\n continuation\n",
         );
         let result = recognize(&lines, &[]).unwrap();
         assert_eq!(
-            result.lines[2],
+            result.trailer_lines[2],
             Some(TrailerLine::Start(Trailer {
                 key: "Refs",
                 separator: ":",
-                values: vec![" value"],
+                first_value: " value",
+                continuation_values: vec![],
             }))
         );
-        assert_eq!(result.lines[3], Some(TrailerLine::CherryPick));
-        assert_eq!(result.lines[4], Some(TrailerLine::Continuation));
+        assert_eq!(result.trailer_lines[3], Some(TrailerLine::CherryPick));
+        assert_eq!(result.trailer_lines[4], Some(TrailerLine::Continuation));
     }
 }
