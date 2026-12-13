@@ -22,7 +22,7 @@ Group them by area; prioritize individual items when they are triaged.
   and the existing pre-commit hook.
 - [ ] Decide what platform guarantees to offer, including Windows hook behavior.
 - [ ] Decide whether the Rust library API is a supported, stable embedding interface.
-- [ ] Evaluate support for custom Rules or plugins.
+- [ ] Evaluate support for custom rules or plugins.
 - [ ] Evaluate hook installation and management.
 
 ## Agent workflows

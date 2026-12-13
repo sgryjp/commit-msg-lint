@@ -1,6 +1,6 @@
-# Measuring Line Length with Display Columns
+# Measuring line length with display columns
 
-Measure line length in Display Columns using the `unicode-width` crate’s string-width algorithm,
+Measure line length in display columns using the `unicode-width` crate’s string-width algorithm,
 not by byte count or grapheme-cluster count.
 Wide characters, such as Japanese characters, count as two columns.
 Ambiguous-width characters count as one column by default, but can be configured to count as two.

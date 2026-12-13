@@ -9,18 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add the `trailer-empty-value` Rule, reporting recognized Trailers that have no value.
+- Add the `trailer-empty-value` rule, reporting recognized trailers that have no value.
 
 ### Changed
 
-- Recognize Trailer blocks in the last content paragraph, with configurable known keys.
-  A `(cherry picked from commit ` line anchors recognition without being treated as a Trailer.
-  Header, Body, Footer, and breaking-change boundaries now determine separator and width diagnostics;
-  ordinary Body prose is no longer treated as a Trailer merely because it resembles one.
-  This reduces false rejections, but Footer shape is not enforced on arbitrary lines: for example,
-  `レビュー:値` remains Body and receives no Trailer diagnostic.
+- Recognize trailer blocks in the last content paragraph, with configurable known keys.
+  A `(cherry picked from commit ` line anchors recognition without being treated as a trailer.
+  Header, body, footer, and breaking-change boundaries now determine separator and width diagnostics;
+  ordinary body prose is no longer treated as a trailer merely because it resembles one.
+  This reduces false rejections, but footer shape is not enforced on arbitrary lines: for example,
+  `レビュー:値` remains part of the body and receives no trailer diagnostic.
   Unlike the distinction between recommended limits and required ones, this is a recognition boundary,
-  so changing a Rule's warning or error severity cannot recover those diagnostics.
+  so changing a rule's warning or error severity cannot recover those diagnostics.
 
 ## [0.0.3] - 2026-11-22
 
@@ -40,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Configurable ignores for recognized Git- and hosting-service-generated merge, revert, and autosquash messages,
-  with custom Header patterns; matched messages skip all lint Rules.
+  with custom header patterns; matched messages skip all lint rules.
 - GitHub Releases are created automatically when a version tag is pushed.
 - Published a pre-commit hook for linting commit messages, including successful-commit warnings.
 
@@ -48,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A CLI and Web demo for checking commit messages against configurable Conventional Commit Rules.
+- A CLI and Web demo for checking commit messages against configurable rules for Conventional Commits.
 - Reading messages from standard input or a file, with configurable diagnostics and strict mode.
 - JSONC configuration with built-in defaults, default-configuration export, and a published JSON Schema.
 - CLI filtering of Git comment lines and scissors sections, with environment variables to control each behavior.

@@ -30,4 +30,4 @@ See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Use the single-context layout: `GLOSSARY.md` at the repo root and ADRs in `docs/adr/`.
-See `docs/agents/domain.md`.
+See `docs/agents/domain.md` for domain vocabulary and ADR guidance, including capitalization when writing documentation.

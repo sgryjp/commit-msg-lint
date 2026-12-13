@@ -112,7 +112,7 @@ and important differences from Git.
 Use clear, concise language without omitting important conditions.
 
 The user-facing references describe the current implementation.
-When changing CLI behavior, configuration, or Rules,
+When changing CLI behavior, configuration, or lint rules,
 update the relevant documents and examples alongside the code and tests.
 When updating the `unicode-width` crate or Unicode data, update the documented versions and conformance tests,
 and describe the change in the release notes.

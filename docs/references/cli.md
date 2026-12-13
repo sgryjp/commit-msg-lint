@@ -5,7 +5,7 @@ commit-msg-lint [OPTIONS]
 ```
 
 The CLI checks commit messages from standard input, a file, one Git commit,
-or an explicit Git commit range against configured Rules, or prints information with a standalone option.
+or an explicit Git commit range against configured rules, or prints information with a standalone option.
 It does not modify messages or install Git hooks.
 
 ## Options
@@ -15,7 +15,7 @@ It does not modify messages or install Git hooks.
 | `--edit <path>` | Read the message from a file instead of standard input. |
 | `--commits <revision-or-range>` | Lint one commit or commits selected by an explicit Git range. Conflicts with `--edit`. |
 | `--config <path>` | Use the specified configuration file instead of discovering one. |
-| `--strict` | Treat Lint Rule warnings as failures. |
+| `--strict` | Treat lint rule warnings as failures. |
 | `--print-default-config` | Print built-in defaults as editable JSON to stdout and exit. |
 | `--print-config-schema` | Print the configuration JSON Schema to stdout and exit. |
 | `--help-for-agents` | Print [agent guidance](../agent-usage.md) to stdout and exit successfully. |
@@ -90,11 +90,11 @@ Git may truncate a history message at an embedded NUL; see [History input](#hist
 CRLF is normalized to LF for linting, and one final newline is excluded from the message content.
 Filtering runs before normalization for stdin and file input: in particular,
 a scissors line ending in CRLF does not match, as described below.
-With the built-in defaults, an empty message fails the `header-format` Rule.
-By default, recognized Git-generated and hosting-service Header forms silently bypass all Rules.
+With the built-in defaults, an empty message fails the `header-format` rule.
+By default, recognized Git-generated and hosting-service header forms silently bypass all rules.
 See [ignored messages](configuration.md#ignored-messages) for matching boundaries, configuration,
 and the consequences for width and severity checks.
-A matching Header does not prove provenance.
+A matching header does not prove provenance.
 Some Git operations, including revert and cherry-pick without editing, may not invoke `commit-msg`;
 inspect the resulting message separately if it must be checked.
 
@@ -123,17 +123,17 @@ commit-msg-lint --commits "$BASE_SHA...$HEAD_SHA"
 These are Git's revision-selection semantics.
 The selected commits are reported in reversed topological order, so parents precede descendants;
 Git determines the order of unrelated commits.
-Within each commit, diagnostics retain the usual line and Rule ID ordering.
+Within each commit, diagnostics retain the usual line and rule ID ordering.
 Every history diagnostic identifies the complete commit object ID and the one-based line in Git's output message;
 the object ID length depends on the repository's hash format.
 A successful run with no diagnostics prints nothing.
 Lint diagnostics and operational errors go to standard error.
 
 History linting uses the same discovered configuration as other CLI input, or the file selected by `--config`.
-The configured Lint Rules, severities, Display Column measurement, and Ignored Message policy all apply.
-`--strict` promotes Lint Rule warnings to failure,
-but a message ignored by the configured policy remains excluded from every Rule, including in strict mode.
-See the [configuration reference](configuration.md), including [Ignored Messages](configuration.md#ignored-messages).
+The configured lint rules, severities, display column measurement, and ignored message policy all apply.
+`--strict` promotes lint rule warnings to failure,
+but a message ignored by the configured policy remains excluded from every rule, including in strict mode.
+See the [configuration reference](configuration.md), including [Ignored messages](configuration.md#ignored-messages).
 
 Unlike standard input and `--edit`, history input checks the message Git outputs
 for display without comment-line removal or scissors truncation.
@@ -268,7 +268,7 @@ Lint diagnostics are written to standard error in this format:
 (with non-UTF-8 path characters replaced), or the complete commit object ID for history input.
 Line numbers start at 1 and refer to the original message in standard-input or file mode,
 even when lines are filtered out, or to Git's output message in history mode.
-Diagnostics for each message are sorted by line number and then Rule ID.
+Diagnostics for each message are sorted by line number and then rule ID.
 For example, `printf 'feat:subject\n' | commit-msg-lint` with the built-in defaults produces:
 
 ```text
@@ -278,7 +278,7 @@ For example, `printf 'feat:subject\n' | commit-msg-lint` with the built-in defau
 A successful lint run with no diagnostics prints nothing.
 Warnings are still printed to standard error when they do not cause failure,
 so exit code `0` does not mean there were no warnings.
-`--strict` promotes Lint Rule warnings to exit code `1` only when explicitly supplied;
+`--strict` promotes lint rule warnings to exit code `1` only when explicitly supplied;
 the CLI does not force strict mode for agents.
 A shallow repository is an operational error for history input regardless of strict mode.
 If a Git, read, or decoding error occurs after diagnostics have been emitted,
@@ -288,7 +288,7 @@ Lint diagnostics and command errors are written to standard error.
 | Exit code | Meaning |
 | --- | --- |
 | `0` | No lint errors; warnings are allowed unless strict. Informational options and valid empty ranges in non-shallow repositories succeed. |
-| `1` | At least one error diagnostic, or any Lint Rule warning with `--strict`. |
+| `1` | At least one error diagnostic, or any lint rule warning with `--strict`. |
 | `2` | Argument, configuration, shallow repository, Git, temporary file, message reading, or UTF-8 decoding error. |
 
 ## Configuration discovery
@@ -304,4 +304,4 @@ and invalid configuration are errors rather than reasons to use defaults.
 Configuration is loaded before the message is read.
 
 See the [configuration reference](configuration.md) for the format and settings,
-and the [Lint Rules reference](lint-rules.md) for Rule defaults and overrides.
+and the [Lint rules reference](lint-rules.md) for rule defaults and overrides.

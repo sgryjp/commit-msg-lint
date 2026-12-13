@@ -1,6 +1,6 @@
-# Commit Message Filtering
+# Commit message filtering
 
-## Purpose and Context
+## Purpose and context
 
 The commit-msg-lint CLI filters commit message input to reduce false rejections caused by editor comments and diffs,
 including in verbose commits.
@@ -11,7 +11,7 @@ The CLI therefore cannot reliably reproduce Git's final message.
 The decision record explains the default filtering policy and its trade-offs.
 The CLI reference describes current behavior and controls, and the Git input research covers the underlying behavior.
 
-## Scope and Trade-offs
+## Scope and trade-offs
 
 The CLI enables comment removal and scissors truncation by default for standard input and `--edit`.
 The two operations can be disabled independently per commit through environment variables,
@@ -30,11 +30,11 @@ History input, the public library interface, and the Web demo check their input 
 History input uses Git's display-oriented message output and has its own limitations.
 Hook installation and paths where hooks do not run are outside this design.
 
-Filtering does not change Footer heuristics, Trailer rules, or special Header exemptions.
+Filtering does not change footer heuristics, trailer rules, or special header exemptions.
 It also preserves the design principles of measuring display width and distinguishing warnings from errors;
 it does not change the meaning of `--strict`.
 
-## Filtering and Line Structure
+## Filtering and line structure
 
 Filtering is independent of Git invocation and runs before normalization, parsing, and linting:
 
@@ -58,33 +58,34 @@ Exact matching conditions are in the CLI reference.
 Logical lines retain their original 1-based line numbers after filtering.
 Structural checks use the remaining lines without skipping or inventing blank lines,
 while diagnostics refer to original positions.
-If filtering removes every line, the result is treated as an empty Header and, when `header-format` is enabled,
+If filtering removes every line, the result is treated as an empty header and, when `header-format` is enabled,
 reported on original line 1 with an explanation.
 Ordinary empty input remains distinct.
 Normalization and the treatment of whitespace and control characters are otherwise unchanged.
 
-The first remaining logical line is the Header.
-A Header-only message needs no separator; when Body content follows,
-exactly one blank line is required between it and the Header.
-A recognized Footer can follow the Header or Body after at least one blank line.
-Only the last nonblank paragraph after the Header is considered for ordinary Trailer recognition;
-unconsumed prose remains Body, and a missing separator before the first recognized Trailer line is diagnosed.
-Breaking-change headings and their explanations use Body width, while recognized Trailer lines use Footer width.
+The first remaining logical line is the header.
+A header-only message needs no separator; when body content follows,
+exactly one blank line is required between it and the header.
+A recognized footer can follow the header or body after at least one blank line.
+Only the last nonblank paragraph after the header is considered for ordinary trailer recognition;
+unconsumed prose remains part of the body,
+and a missing separator before the first recognized trailer line is diagnosed.
+Breaking-change headings and their explanations use body width, while recognized trailer lines use footer width.
 
 > [!NOTE]
 > Due to a current implementation limitation,
-> `section-separator` does not report excess blank lines after the Header
-> when the first nonblank line is a recognized Trailer, even if later unconsumed prose is Body.
+> `section-separator` does not report excess blank lines after the header
+> when the first nonblank line is a recognized trailer, even if later unconsumed prose is part of the body.
 
 For section boundaries, a blank line is empty or contains only ASCII spaces, tabs, or carriage returns.
-A nonblank line beginning with one of those characters continues a preceding Trailer start or continuation;
+A nonblank line beginning with one of those characters continues a preceding trailer start or continuation;
 the cherry-pick recognition anchor also accepts continuations.
 LF separates logical lines, and CRLF is normalized to LF;
 other Unicode whitespace is not a blank-line or continuation marker.
-Independent whitespace and control-character Rules still apply, including to tabs and standalone CRs.
+Independent whitespace and control-character rules still apply, including to tabs and standalone CRs.
 See the message format reference for recognition conditions and boundary diagnostics.
 
-## Git and Prefix Resolution
+## Git and prefix resolution
 
 When either filtering operation is enabled,
 the CLI resolves the comment prefix using Git in the inherited repository context

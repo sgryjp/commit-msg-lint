@@ -1,4 +1,4 @@
-# Configuration Schema
+# Configuration schema
 
 ## Purpose and boundary
 
@@ -9,7 +9,7 @@ The configuration parser remains authoritative: schema validation does not repla
 ## Generation and distribution
 
 The running CLI generates a deterministic, pretty-printed schema for its configuration version.
-Rule IDs, descriptions, and supported override properties are generated from shared Rule metadata.
+Rule IDs, descriptions, and supported override properties are generated from shared rule metadata.
 Other configuration properties and constraints are expressed explicitly in the schema generator.
 
 The `--print-config-schema` command prints the schema for the running CLI.
@@ -18,7 +18,7 @@ The generated schema and the checked-in published schema must remain synchronize
 
 ## Relationship to configuration validation
 
-The schema describes structural constraints, including known properties, value types, Rule-specific overrides,
+The schema describes structural constraints, including known properties, value types, rule-specific overrides,
 and cross-field conditions expressible in Draft-07.
 Optional values that the parser rejects when explicitly set to `null` must not be described as nullable.
 Descriptions and defaults provide editor guidance; they do not change how the parser applies defaults or overrides.
@@ -26,11 +26,11 @@ Descriptions and defaults provide editor guidance; they do not change how the pa
 The optional `trailer.additional-known-keys` array defaults to empty and adds keys to the built-in recognition anchors.
 Each key consists of ASCII alphanumeric segments joined by single hyphens; matching is ASCII case-insensitive.
 The schema and parser both validate this shape.
-These keys help recognize mixed Trailer blocks, rather than defining allowed or required keys.
+These keys help recognize mixed trailer blocks, rather than defining allowed or required keys.
 
-The `trailer-empty-value` Rule is enabled with error severity by default.
-Like other non-width Rules, its schema permits `enabled` and `severity` overrides but not `thresholds`.
-It reports recognized Trailers with no value on either the start line or a continuation line;
+The `trailer-empty-value` rule is enabled with error severity by default.
+Like other non-width rules, its schema permits `enabled` and `severity` overrides but not `thresholds`.
+It reports recognized trailers with no value on either the start line or a continuation line;
 `trailer-format` separately checks recognized separators.
 
 Some constraints remain outside the schema.
@@ -44,18 +44,18 @@ but agreement on tested examples does not guarantee identical behavior for all i
 
 The schema is assembled explicitly rather than generated from the serialized configuration types.
 Deriving a schema from those types would reduce some duplication of field names and types,
-but it would still require customization for Rule-specific properties, cross-field conditions,
+but it would still require customization for rule-specific properties, cross-field conditions,
 and optional non-null values.
 Explicit assembly keeps these editor-facing constraints visible and preserves control over the Draft-07 output,
 at the cost of maintaining some structure and defaults separately from the parser.
 
-Shared Rule metadata and schema/parser agreement tests reduce, but do not eliminate, the risk of drift.
+Shared rule metadata and schema/parser agreement tests reduce, but do not eliminate, the risk of drift.
 If the configuration surface grows enough that duplicated structure becomes the dominant maintenance cost,
 reconsider generating part of the schema from the input types.
 Any alternative must preserve the editor-facing constraints, descriptions, Draft-07 compatibility,
 and the parser's authoritative role.
 
-The generation approach does not change the design principles for measuring Display Columns
+The generation approach does not change the design principles for measuring display columns
 or separating warnings from errors.
 The schema must continue to describe the corresponding settings and severity choices accurately.
 
@@ -70,11 +70,11 @@ and the published copy matches the generated output.
 
 ## Related files
 
-- [Configuration parser, defaults, and Rule metadata](../../src/config.rs)
+- [Configuration parser, defaults, and rule metadata](../../src/config.rs)
 - [Schema generator](../../src/schema.rs)
 - [Schema and parser agreement tests](../../tests/schema.rs)
 - [Published schema](../../site/commit-msg-lint.schema.json)
 - [Configuration reference](../references/configuration.md)
-- [Lint Rules reference](../references/lint-rules.md)
+- [Lint rules reference](../references/lint-rules.md)
 - [JSONC configuration decision](../adr/0003-jsonc-configuration.md)
 - [Design principles](../design-principles.md)

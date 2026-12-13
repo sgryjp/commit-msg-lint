@@ -64,7 +64,7 @@ Other discovery failures, including failure to run Git, are errors.
 
 JSONC accepts JSON with `//` line comments, `/* ... */` block comments, and trailing commas in objects and arrays.
 JSON5 extensions such as unquoted keys and single-quoted strings are not supported.
-Unknown or duplicate object keys, including Rule IDs, and explicit `null` values are rejected;
+Unknown or duplicate object keys, including rule IDs, and explicit `null` values are rejected;
 omit optional fields to retain their defaults instead.
 Invalid JSONC, an unreadable file, and invalid values or combinations are configuration errors.
 They do not fall back to defaults.
@@ -116,19 +116,19 @@ The minimal configuration file is:
 
 ## Trailer recognition
 
-The optional `trailer.additional-known-keys` array registers additional keys for recognizing mixed Trailer blocks.
+The optional `trailer.additional-known-keys` array registers additional keys for recognizing mixed trailer blocks.
 It defaults to an empty array; the built-in keys are listed under
-[Trailer detection](message-format.md#footer-and-trailer-detection).
+[Footer and trailer detection](message-format.md#footer-and-trailer-detection).
 The former name `trailer.known-keys` is not accepted; rename it to `trailer.additional-known-keys`.
 Each key must consist of ASCII alphanumeric segments joined by single hyphens.
 Matching is ASCII case-insensitive; registration does not itself require or permit a key.
 Git configuration does not alter this registry.
-Registration only anchors mixed-block recognition; it does not make a key allowed or required by a Lint Rule.
-See [Trailer detection](message-format.md#footer-and-trailer-detection) for the recognition threshold.
+Registration only anchors mixed-block recognition; it does not make a key allowed or required by a lint rule.
+See [Footer and trailer detection](message-format.md#footer-and-trailer-detection) for the recognition threshold.
 
 ## Ignored messages
 
-The optional `ignore` object controls which messages bypass **all** Lint Rules.
+The optional `ignore` object controls which messages bypass **all** lint rules.
 By default, `merge`, `revert`, and `autosquash` are each `true`, and `header-patterns` is an empty array.
 Each group can be disabled independently.
 Custom patterns are additive, even when every built-in pattern is disabled:
@@ -145,8 +145,8 @@ Custom patterns are additive, even when every built-in pattern is disabled:
 }
 ```
 
-Built-in patterns are case-sensitive, use literal ASCII spaces, and match the beginning of the first Header.
-They do not require the rest of the Header to end at the pattern boundary.
+Built-in patterns are case-sensitive, use literal ASCII spaces, and match the beginning of the first header.
+They do not require the rest of the header to end at the pattern boundary.
 In the following list, `.*` means zero or more characters:
 
 - `autosquash`: `^fixup! `, `^amend! `, `^squash! `.
@@ -155,27 +155,28 @@ In the following list, `.*` means zero or more characters:
   and `^Auto-merged .* into .*`.
 - `revert`: `^(Revert|Reapply|revert|reapply) `.
 
-An autosquash target can be empty, non-Conventional, or contain another prefix.
+An autosquash target can be empty or contain another prefix.
+It need not follow the Conventional Commits specification.
 The separating space is required: `fixup!invalid` is not ignored.
-`revert: ...` is a Conventional Header, not a built-in revert match.
-A merge-like Body line alone does not cause an ignore.
+`revert: ...` is a Conventional Commit header, not a built-in revert match.
+A merge-like body line alone does not cause an ignore.
 
 `header-patterns` is an array of nonempty strings using `regex-lite` syntax.
-Each pattern searches only the first Header and may match a substring; use `^` and `$` to anchor it.
+Each pattern searches only the first header and may match a substring; use `^` and `$` to anchor it.
 Unicode literals are supported, but Unicode character classes are not: `\w`, `\s`, and `\d` use ASCII definitions.
 Look-around and backreferences are unsupported.
 Empty or invalid patterns are configuration errors, even if another ignore matches;
-a valid pattern such as `.*` may match every Header.
+a valid pattern such as `.*` may match every header.
 The editor schema cannot validate all regex syntax; configuration parsing remains authoritative.
 
 Matching is based on text, not provenance: manually written messages can match,
 and Git or hosting service messages may not.
 In particular, GitLab custom merge templates cannot all be recognized from text alone; configure a pattern if needed.
 No autosquash target or `amend!` replacement message is validated.
-A match silently excludes the entire message, including Body, Footer, width, and control characters:
+A match silently excludes the entire message, including body, footer, width, and control characters:
 no warnings or errors are produced, even with `--strict`.
 This trades universal width and severity enforcement for usable generated-message workflows.
-Nonmatching messages retain all configured Rules and severities.
+Nonmatching messages retain all configured rules and severities.
 The CLI applies this policy after its usual filtering for standard input and `--edit`;
 history input applies it to Git's message output without editor filtering.
 The library and Web demo apply it to their unfiltered input.
@@ -184,22 +185,22 @@ The library and Web demo apply it to their unfiltered input.
 
 The optional `conventional` object contains:
 
-- `types`: An array of strings that replaces the default allowed Type list.
+- `types`: An array of strings that replaces the default list of allowed types.
   The default is `["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"]`.
-  The `type-enum` Rule compares Types using ASCII case-insensitive matching.
-  The separate `type-case` Rule enforces lowercase.
+  The `type-enum` rule compares types using ASCII case-insensitive matching.
+  The separate `type-case` rule enforces lowercase.
   An empty array is invalid while `type-enum` is enabled.
 - `scope-required`: A boolean, defaulting to `false`.
-  When `true`, it enables the `scope-required` Rule.
+  When `true`, it enables the `scope-required` rule.
 - `allowed-scopes`: An array of strings.
-  By default it is unspecified and Scopes are unrestricted.
-  Setting it enables the `scope-enum` Rule, which compares Scopes exactly and case-sensitively.
-  An empty array permits no Scope.
+  By default it is unspecified and scopes are unrestricted.
+  Setting it enables the `scope-enum` rule, which compares scopes exactly and case-sensitively.
+  An empty array permits no scope.
   `"scope-required": true` cannot be combined with an empty `allowed-scopes` array,
-  even if a Rule override disables either Rule.
+  even if a rule override disables either rule.
 
 Rule-level `enabled` settings are applied after these settings,
-so they can override the Rule states implied by `scope-required` and `allowed-scopes`.
+so they can override the rule states implied by `scope-required` and `allowed-scopes`.
 Enabling `scope-enum` explicitly requires `allowed-scopes` to be specified, including when the array is empty.
 
 ## Display width settings
@@ -209,11 +210,11 @@ The optional `display-width` object has one key:
 - `ambiguous-width`: Either `1` (the default) or `2`.
   This selects the normal or CJK width calculation, respectively, for characters with ambiguous display width.
 
-Width Rules measure Display Columns rather than bytes or characters.
+Width rules measure display columns rather than bytes or characters.
 The implementation uses `unicode-width` 0.2.2 with Unicode 17.0.0 data.
 
 ## Rule settings
 
-The optional `rules` object overrides individual built-in Rules.
-See the [Lint Rules reference](lint-rules.md) for Rule defaults, severity overrides, and width thresholds.
-For message structure and detailed Rule behavior, see the [message format reference](message-format.md).
+The optional `rules` object overrides individual built-in rules.
+See the [Lint rules reference](lint-rules.md) for rule defaults, severity overrides, and width thresholds.
+For message structure and detailed rule behavior, see the [message format reference](message-format.md).

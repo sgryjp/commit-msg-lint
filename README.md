@@ -7,7 +7,7 @@ Yet another Git commit message linter focusing on:
 
 See the [design principles](docs/design-principles.md).
 
-It checks commit messages against Conventional Commit by default.
+By default, it checks commit messages using rules based on Conventional Commits.
 [Try the browser demo](https://sgryjp.github.io/commit-msg-lint/);
 it does not send your message or configuration to a server.
 
@@ -89,12 +89,12 @@ commit-msg-lint --print-config-schema > commit-msg-lint.schema.json
 
 Redirection overwrites the destination files.
 See the [configuration reference](docs/references/configuration.md) for discovery and schema compatibility,
-and the [Rule defaults](docs/references/lint-rules.md#built-in-rules).
+and the [rule defaults](docs/references/lint-rules.md#built-in-rules).
 The [JSONC decision record](docs/adr/0003-jsonc-configuration.md) explains the format choice.
 
 ## Caveats and current limitations
 
-- Lint Rule warnings can print while the command succeeds; `--strict` makes them fail.
+- Lint rule warnings can print while the command succeeds; `--strict` makes them fail.
   See [exit codes](docs/references/cli.md#diagnostics-and-exit-codes).
 - History input accepts one Git revision or explicit two-dot and three-dot ranges, and rejects shallow repositories.
   The [history input guide](docs/references/cli.md#history-input) explains Git selection semantics
@@ -104,10 +104,10 @@ The [JSONC decision record](docs/adr/0003-jsonc-configuration.md) explains the f
   See [filtering](docs/references/cli.md#message-filtering).
   History input checks Git's display-oriented messages without those filters;
   see the [history input limitations](docs/references/cli.md#history-input).
-- By default, recognized generated-message Headers bypass all Rules, even with `--strict`; matching is based on text,
+- By default, recognized generated-message headers bypass all rules, even with `--strict`; matching is based on text,
   not provenance.
   See [ignored messages](docs/references/configuration.md#ignored-messages).
-- Custom Rules and hook installation are not currently supported.
+- Custom rules and hook installation are not currently supported.
 
 ## Using from agents
 
@@ -120,8 +120,8 @@ Run `commit-msg-lint --help-for-agents` or read the [agent usage guide](docs/age
   and [diagnostics and exit codes](docs/references/cli.md#diagnostics-and-exit-codes)
 - [Configuration](docs/references/configuration.md): discovery, schema,
   and [ignored messages](docs/references/configuration.md#ignored-messages)
-- [Lint Rules](docs/references/lint-rules.md): defaults, severity overrides, and width thresholds
-- [Message format](docs/references/message-format.md): parsing and Rule behavior
+- [Lint rules](docs/references/lint-rules.md): defaults, severity overrides, and width thresholds
+- [Message format](docs/references/message-format.md): parsing and rule behavior
 - [Agent usage](docs/agent-usage.md) and [Git hooks](docs/git-hooks.md)
 - [Glossary](GLOSSARY.md) and [decision records](docs/adr/)
 
