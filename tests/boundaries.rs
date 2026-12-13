@@ -376,13 +376,12 @@ fn footer_width_uses_configured_ambiguous_width_and_warning_severity() {
 
 #[test]
 fn malformed_breaking_heading_delimiters_are_recognized_at_paragraph_start() {
-    for heading in ["BREAKING CHANGE  : text"] {
-        assert_eq!(
-            diagnostics(&format!("feat: change\n\n{heading}\n")),
-            vec![(3, "trailer-format", Severity::Error)],
-            "{heading}"
-        );
-    }
+    let heading = "BREAKING CHANGE  : text";
+    assert_eq!(
+        diagnostics(&format!("feat: change\n\n{heading}\n")),
+        vec![(3, "trailer-format", Severity::Error)],
+        "{heading}"
+    );
 }
 
 #[test]

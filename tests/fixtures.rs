@@ -201,7 +201,7 @@ fn compile_time_discovery_includes_every_case_directory() {
     let cases_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases");
     let mut current_cases = fs::read_dir(&cases_root)
         .unwrap_or_else(|error| panic!("cannot read fixture root: {error}"))
-        .map(|entry| {
+        .filter_map(|entry| {
             let entry = entry.expect("read fixture root entry");
             let file_type = entry.file_type().expect("inspect fixture root entry");
             if file_type.is_dir() {
@@ -220,7 +220,6 @@ fn compile_time_discovery_includes_every_case_directory() {
                 None
             }
         })
-        .flatten()
         .collect::<Vec<_>>();
     let mut discovered = DISCOVERED_CASES
         .iter()

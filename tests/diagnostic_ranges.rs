@@ -119,8 +119,10 @@ fn width_ranges_match_prefix_measurements_for_context_sensitive_unicode() {
     let parts = ["a", "1", "日", "·", "ⵏ⵿", "ⴾ", "ل", "ا", "👩‍💻", "=\u{338}"];
     for cjk in [false, true] {
         let measure = |s: &str| if cjk { s.width_cjk() } else { s.width() };
-        let mut config = Config::default();
-        config.ambiguous_width = if cjk { 2 } else { 1 };
+        let mut config = Config {
+            ambiguous_width: if cjk { 2 } else { 1 },
+            ..Config::default()
+        };
         for a in parts {
             for b in parts {
                 for c in parts {
@@ -188,8 +190,10 @@ fn long_japanese_ranges_match_independent_full_prefix_measurements() {
     ];
     for cjk in [false, true] {
         let measure = |s: &str| if cjk { s.width_cjk() } else { s.width() };
-        let mut config = Config::default();
-        config.ambiguous_width = if cjk { 2 } else { 1 };
+        let mut config = Config {
+            ambiguous_width: if cjk { 2 } else { 1 },
+            ..Config::default()
+        };
         for input in &inputs {
             for limit in [6, 50, 72, 173] {
                 config.rules.get_mut("header-max-width").unwrap().thresholds = vec![Threshold {
