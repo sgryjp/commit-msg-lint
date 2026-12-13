@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A `(cherry picked from commit ` line anchors recognition without being treated as a Trailer.
   Header, Body, Footer, and breaking-change boundaries now determine separator and width diagnostics;
   ordinary Body prose is no longer treated as a Trailer merely because it resembles one.
+  This reduces false rejections, but Footer shape is not enforced on arbitrary lines: for example,
+  `レビュー:値` remains Body and receives no Trailer diagnostic.
+  Unlike the distinction between recommended limits and required ones, this is a recognition boundary,
+  so changing a Rule's warning or error severity cannot recover those diagnostics.
 
 ## [0.0.3] - 2026-11-22
 
