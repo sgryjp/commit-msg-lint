@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Run rumdl on changed Markdown files and format changed Web JavaScript files with Biome.
 - Recognize trailer blocks in the last content paragraph, with configurable known keys.
   A `(cherry picked from commit ` line anchors recognition without being treated as a trailer.
   Header, body, footer, and breaking-change boundaries now determine separator and width diagnostics;
