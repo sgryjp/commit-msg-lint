@@ -114,7 +114,8 @@ and a colon.
 Its first value may be empty.
 Immediately following lines beginning with a space, tab or carriage return (Git's `isspace`) continue that Trailer.
 Other lines are unconsumed prose; scanning resumes after them.
-The form `Refs #123` is not an ordinary Trailer.
+The form `Refs #123` is not an ordinary Trailer;
+see [Git and Conventional Commits compatibility](#git-and-conventional-commits-compatibility).
 A line beginning with `(cherry picked from commit ` is not a Trailer, but, as in Git,
 it counts as a known start for recognizing a mixed paragraph and is checked only for Footer width.
 
@@ -141,6 +142,49 @@ Its explanation can contain unindented lines and internal blank lines; the headi
 The explanation ends before a blank-separated final paragraph independently recognized as a Trailer block.
 Thus `Refs: value` in the same paragraph remains explanation.
 `BREAKING-CHANGE` is instead an ordinary Trailer, with ordinary continuation behavior.
+
+## Git and Conventional Commits compatibility
+
+Git trailers and Conventional Commits footers are related conventions, but their syntax and recognition differ.
+This linter applies its own message classification and lint Rules; it does not reproduce all of Git's trailer handling.
+
+### Differences from Git
+
+Git's [`interpret-trailers`](https://git-scm.com/docs/git-interpret-trailers) recognizes a trailer block at the end of a
+message, or before a `---` line followed by a space or end of line (the patch divider).
+The linter only examines the final nonblank paragraph after the Header and does not treat `---` as a boundary.
+Patch text supplied as part of the input therefore remains subject to Body or Footer classification and linting.
+
+Git allows Git trailer configuration to affect recognition,
+including configured separators and keys used to anchor mixed blocks;
+see the [Git configuration manual](https://git-scm.com/docs/git-config).
+The linter does not read Git's trailer configuration.
+It recognizes colon-separated starts and checks them for `:` or `: `,
+and uses its own known-key registry to anchor mixed paragraphs.
+At this revision, the built-in known keys are `Signed-off-by` and `Co-authored-by`,
+and the project setting is `trailer.known-keys`;
+both remain provisional pending [#39](https://github.com/sgryjp/commit-msg-lint/issues/39).
+Git permits spaces or tabs between a key and its separator,
+while this linter reports such spacing as an invalid Trailer separator.
+The linter also reports an empty recognized Trailer value by default; Git's parser can extract an empty value.
+
+The cherry-pick line `(cherry picked from commit ` is not a difference:
+Git also treats it as an anchor without making it a Trailer.
+Here it is checked for Footer width, not ordinary Trailer format or value Rules.
+Likewise, `Refs #123` is not a Git ordinary Trailer by default; its non-recognition is not a difference from Git.
+
+### Conventional Commits footer syntax
+
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/#specification) separately permits a footer
+token whose value is separated by either `: ` or ` #`.
+Thus `Refs #123` (and forms such as `Key #value`) can be Conventional Commits footers even
+though Git does not recognize them as trailers with its default separator.
+This linter does not treat the ` #` form as an ordinary Trailer: when those lines are unconsumed,
+they remain Body text and are linted as Body rather than rejected or prohibited.
+
+By contrast, `Refs: #123` uses a colon and can be recognized as an ordinary Trailer
+when its paragraph meets the linter's recognition heuristic.
+The colon form is also accepted by Git's default Trailer syntax.
 
 ## Whitespace and controls
 
