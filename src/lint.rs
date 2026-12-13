@@ -449,9 +449,21 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                     continuing = true;
                 } else if let Some((key, separator_and_value)) = trailer_start(text) {
                     starts += 1;
-                    known |= ["Signed-off-by", "Co-authored-by"]
-                        .iter()
-                        .any(|known| key.eq_ignore_ascii_case(known))
+                    known |= [
+                        "Signed-off-by",
+                        "Co-authored-by",
+                        "Reviewed-by",
+                        "Acked-by",
+                        "Tested-by",
+                        "Reported-by",
+                        "Suggested-by",
+                        "Helped-by",
+                        "Approved-by",
+                        "Refs",
+                        "on-behalf-of",
+                    ]
+                    .iter()
+                    .any(|known| key.eq_ignore_ascii_case(known))
                         || config
                             .trailer_known_keys
                             .iter()
@@ -978,8 +990,8 @@ mod tests {
 
     #[test]
     fn malformed_trailer_like_lines_can_be_part_of_a_multiline_value() {
-        assert!(rules("feat: change\n\nRefs: value\nRefs:#123\nmore").is_empty());
-        assert!(rules("feat: change\n\nbody\nRefs:#123").is_empty());
+        assert!(rules("feat: change\n\nOther: value\nOther:#123\nmore").is_empty());
+        assert!(rules("feat: change\n\nbody\nOther:#123").is_empty());
     }
 
     #[test]

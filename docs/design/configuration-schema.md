@@ -23,7 +23,7 @@ and cross-field conditions expressible in Draft-07.
 Optional values that the parser rejects when explicitly set to `null` must not be described as nullable.
 Descriptions and defaults provide editor guidance; they do not change how the parser applies defaults or overrides.
 
-The optional `trailer.known-keys` array defaults to empty and adds keys to the built-in recognition anchors.
+The optional `trailer.additional-known-keys` array defaults to empty and adds keys to the built-in recognition anchors.
 Each key consists of ASCII alphanumeric segments joined by single hyphens; matching is ASCII case-insensitive.
 The schema and parser both validate this shape.
 These keys help recognize mixed Trailer blocks, rather than defining allowed or required keys.

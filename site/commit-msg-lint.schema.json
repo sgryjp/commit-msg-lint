@@ -604,7 +604,7 @@
       "additionalProperties": false,
       "description": "Settings for recognizing Trailer blocks, not rules permitting keys.",
       "properties": {
-        "known-keys": {
+        "additional-known-keys": {
           "default": [],
           "description": "Additional case-insensitive keys anchoring mixed Trailer blocks.",
           "items": {

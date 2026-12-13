@@ -2726,11 +2726,24 @@ fn filtered_diagnostics_keep_source_lines_width_severity_order_and_strict_behavi
 }
 
 #[test]
+fn obsolete_trailer_known_keys_setting_is_a_configuration_error() {
+    let dir = TestDir::new();
+    fs::write(
+        dir.0.join("rules.jsonc"),
+        r#"{"version":1,"trailer":{"known-keys":["Project-ID"]}}"#,
+    )
+    .unwrap();
+    let output = dir.command(&["--config", "rules.jsonc"], b"feat: change\n");
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert!(stderr(&output).contains("known-keys"));
+}
+
+#[test]
 fn configured_known_trailer_warning_respects_filtering_and_strict_mode() {
     let dir = TestDir::new();
     fs::write(
         dir.0.join("rules.jsonc"),
-        r#"{"version":1,"trailer":{"known-keys":["Project-ID"]},"rules":{"section-separator":{"severity":"warning"}}}"#,
+        r#"{"version":1,"trailer":{"additional-known-keys":["Project-ID"]},"rules":{"section-separator":{"severity":"warning"}}}"#,
     )
     .unwrap();
     let message = b"# comment\nfeat: change\n\nprose\n# comment\nproject-id: value\n";

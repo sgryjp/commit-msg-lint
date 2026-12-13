@@ -110,7 +110,7 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
                 "type": "object", "additionalProperties": false,
                 "description": "Settings for recognizing Trailer blocks, not rules permitting keys.",
                 "properties": {
-                    "known-keys": {
+                    "additional-known-keys": {
                         "type": "array", "default": [],
                         "items": {
                             "type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",

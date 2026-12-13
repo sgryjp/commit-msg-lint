@@ -21,14 +21,20 @@ fn check(validator: &jsonschema::Validator, value: &Value, expected: bool) {
 
 #[test]
 fn trailer_recognition_keys_match_the_ordinary_key_grammar() {
-    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    let schema = schema();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    let properties = &schema["properties"]["trailer"]["properties"];
+    assert_eq!(properties["additional-known-keys"]["default"], json!([]));
+    assert!(properties.get("known-keys").is_none());
     let defaults: Value = serde_json::from_str(&Config::default_json().unwrap()).unwrap();
-    assert_eq!(defaults["trailer"]["known-keys"], json!([]));
+    assert_eq!(defaults["trailer"]["additional-known-keys"], json!([]));
     check(&validator, &defaults, true);
     for invalid in [
         json!({"version": 1, "trailer": null}),
-        json!({"version": 1, "trailer": {"known-keys": null}}),
-        json!({"version": 1, "trailer": {"known-keys": [null]}}),
+        json!({"version": 1, "trailer": {"additional-known-keys": null}}),
+        json!({"version": 1, "trailer": {"additional-known-keys": [null]}}),
+        json!({"version": 1, "trailer": {"known-keys": ["Project-ID"]}}),
+        json!({"version": 1, "trailer": {"known-keys": [], "additional-known-keys": []}}),
         json!({"version": 1, "trailer": {"unknown": []}}),
     ] {
         check(&validator, &invalid, false);
@@ -46,7 +52,7 @@ fn trailer_recognition_keys_match_the_ordinary_key_grammar() {
     ] {
         check(
             &validator,
-            &json!({"version": 1, "trailer": {"known-keys": [key]}}),
+            &json!({"version": 1, "trailer": {"additional-known-keys": [key]}}),
             valid,
         );
     }

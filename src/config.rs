@@ -268,7 +268,7 @@ struct RawConfig {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 struct TrailerConfig {
-    known_keys: Vec<String>,
+    additional_known_keys: Vec<String>,
 }
 
 pub(crate) fn valid_trailer_key(key: &str) -> bool {
@@ -365,7 +365,7 @@ impl Config {
             },
             ignore: config.ignore,
             trailer: TrailerConfig {
-                known_keys: config.trailer_known_keys,
+                additional_known_keys: config.trailer_known_keys,
             },
             rules,
         })
@@ -382,13 +382,15 @@ impl Config {
         config.ignore = raw.ignore;
         if raw
             .trailer
-            .known_keys
+            .additional_known_keys
             .iter()
             .any(|key| !valid_trailer_key(key))
         {
-            return Err("trailer known-keys must contain only valid Trailer keys".into());
+            return Err(
+                "trailer additional-known-keys must contain only valid Trailer keys".into(),
+            );
         }
-        config.trailer_known_keys = raw.trailer.known_keys;
+        config.trailer_known_keys = raw.trailer.additional_known_keys;
         if let Some(types) = raw.conventional.types {
             config.types = types;
         }

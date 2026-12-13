@@ -122,7 +122,9 @@ it counts as a known start for recognizing a mixed paragraph and is checked only
 The paragraph is recognized if all its lines are Trailer starts or continuations,
 or if at least one start has a known key and starts make up at least 25% of starts plus unconsumed lines.
 Continuations do not count toward the threshold.
-`Signed-off-by` and `Co-authored-by` are built-in known keys; `trailer.known-keys` adds project keys.
+The built-in known keys are `Signed-off-by`, `Co-authored-by`, `Reviewed-by`, `Acked-by`, `Tested-by`, `Reported-by`,
+`Suggested-by`, `Helped-by`, `Approved-by`, `Refs`, and `on-behalf-of`.
+`trailer.additional-known-keys` adds project keys.
 Matching is ASCII case-insensitive; recognizing a key does not make it allowed or required by a Lint Rule.
 This intentionally recognizes an all-Trailer paragraph with unfamiliar keys,
 while requiring a known key to keep incidental `Note:` prose from becoming a Footer.
@@ -161,9 +163,8 @@ see the [Git configuration manual](https://git-scm.com/docs/git-config).
 The linter does not read Git's trailer configuration.
 It recognizes colon-separated starts and checks them for `:` or `: `,
 and uses its own known-key registry to anchor mixed paragraphs.
-At this revision, the built-in known keys are `Signed-off-by` and `Co-authored-by`,
-and the project setting is `trailer.known-keys`;
-both remain provisional pending [#39](https://github.com/sgryjp/commit-msg-lint/issues/39).
+The built-in keys and the project setting `trailer.additional-known-keys` are described in
+[Footer and Trailer detection](#footer-and-trailer-detection).
 Git permits spaces or tabs between a key and its separator,
 while this linter reports such spacing as an invalid Trailer separator.
 The linter also reports an empty recognized Trailer value by default; Git's parser can extract an empty value.
