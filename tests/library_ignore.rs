@@ -1,4 +1,7 @@
-use commit_msg_lint::{config::Config, lint::lint};
+use commit_msg_lint::{
+    config::Config,
+    lint::{lint, lint_filtered},
+};
 
 #[test]
 fn autosquash_header_ignores_the_entire_message_by_default() {
@@ -8,11 +11,15 @@ fn autosquash_header_ignores_the_entire_message_by_default() {
 
 #[test]
 fn autosquash_requires_a_literal_space_and_allows_any_target() {
-    for header in ["fixup! ", "amend! ", "squash! ", "fixup! amend! invalid"] {
-        assert!(lint(header, &Config::default()).is_empty(), "{header:?}");
+    let config = Config::default();
+    for prefix in ["fixup! ", "amend! ", "squash! "] {
+        for target in ["", "not conventional", "fixup! amend! target"] {
+            let header = format!("{prefix}{target}");
+            assert!(lint(&header, &config).is_empty(), "{header:?}");
+        }
     }
     for header in ["fixup!invalid", "Fixup! invalid", "squash!\tinvalid"] {
-        assert!(!lint(header, &Config::default()).is_empty(), "{header:?}");
+        assert!(!lint(header, &config).is_empty(), "{header:?}");
     }
 }
 
@@ -55,10 +62,17 @@ fn built_in_groups_can_be_disabled_independently() {
 
 #[test]
 fn custom_patterns_match_header_substrings_with_built_ins_disabled() {
-    let config = Config::parse(r#"{"version":1,"ignore":{"merge":false,"revert":false,"autosquash":false,"header-patterns":["日本語", "^custom: "]}}"#).unwrap();
-    assert!(lint("invalid 日本語 header\nbody\t", &config).is_empty());
-    assert!(lint("custom: anything", &config).is_empty());
-    assert!(!lint("invalid header\n\n日本語", &config).is_empty());
+    let config = Config::parse(r#"{"version":1,"ignore":{"merge":false,"revert":false,"autosquash":false,"header-patterns":["日本語", "^custom: ", "ticket-[0-9]+$"]}}"#).unwrap();
+    for input in [
+        "invalid 日本語 header\nbody\t",
+        "custom: anything",
+        "invalid ticket-42",
+    ] {
+        assert!(lint(input, &config).is_empty(), "{input:?}");
+    }
+    for input in ["invalid header\n\n日本語", "invalid ticket-42 extra"] {
+        assert!(!lint(input, &config).is_empty(), "{input:?}");
+    }
 }
 
 #[test]
@@ -120,7 +134,18 @@ fn filtered_lint_matches_the_first_retained_header_but_raw_lint_does_not_filter(
     let config = Config::default();
     let message = "# comment\r\nfixup! invalid\r\nbody\t\r\n";
     assert!(!lint(message, &config).is_empty());
-    assert!(commit_msg_lint::lint::lint_filtered(message, &config, "#", true, true).is_empty());
+    assert!(lint_filtered(message, &config, "#", true, true).is_empty());
+    assert!(!lint_filtered(message, &config, "#", false, true).is_empty());
+}
+
+#[test]
+fn scissors_can_remove_an_otherwise_ignored_header() {
+    let config = Config::default();
+    let message = "# ------------------------ >8 ------------------------\nfixup! invalid\n";
+    let diagnostics = lint_filtered(message, &config, "#", true, true);
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].rule, "header-format");
+    assert!(lint_filtered(message, &config, "#", true, false).is_empty());
 }
 
 #[test]
