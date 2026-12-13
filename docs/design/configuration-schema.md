@@ -23,6 +23,16 @@ and cross-field conditions expressible in Draft-07.
 Optional values that the parser rejects when explicitly set to `null` must not be described as nullable.
 Descriptions and defaults provide editor guidance; they do not change how the parser applies defaults or overrides.
 
+The optional `trailer.known-keys` array defaults to empty and adds keys to the built-in recognition anchors.
+Each key consists of ASCII alphanumeric segments joined by single hyphens; matching is ASCII case-insensitive.
+The schema and parser both validate this shape.
+These keys help recognize mixed Trailer blocks, rather than defining allowed or required keys.
+
+The `trailer-empty-value` Rule is enabled with error severity by default.
+Like other non-width Rules, its schema permits `enabled` and `severity` overrides but not `thresholds`.
+It reports recognized Trailers with no value on either the start line or a continuation line;
+`trailer-format` separately checks recognized separators.
+
 Some constraints remain outside the schema.
 The parser checks JSONC syntax and duplicate keys, regex-lite pattern syntax,
 and the ordering of threshold limits and severities.
@@ -65,5 +75,6 @@ and the published copy matches the generated output.
 - [Schema and parser agreement tests](../../tests/schema.rs)
 - [Published schema](../../site/commit-msg-lint.schema.json)
 - [Configuration reference](../references/configuration.md)
+- [Lint Rules reference](../references/lint-rules.md)
 - [JSONC configuration decision](../adr/0003-jsonc-configuration.md)
 - [Design principles](../design-principles.md)

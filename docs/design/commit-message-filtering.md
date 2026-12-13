@@ -61,8 +61,23 @@ while diagnostics refer to original positions.
 If filtering removes every line, the result is treated as an empty Header and, when `header-format` is enabled,
 reported on original line 1 with an explanation.
 Ordinary empty input remains distinct.
-Normalization and the treatment of whitespace and control characters are otherwise unchanged;
-see the message format reference.
+Normalization and the treatment of whitespace and control characters are otherwise unchanged.
+
+The first remaining logical line is the Header.
+A Header-only message needs no separator; when Body content follows,
+exactly one blank line separates it from the Header.
+A recognized Footer can follow the Header or Body after at least one blank line.
+Only the last nonblank paragraph after the Header is considered for ordinary Trailer recognition;
+unconsumed prose remains Body, and a missing separator before the first recognized Trailer line is diagnosed.
+Breaking-change headings and their explanations use Body width, while recognized Trailer lines use Footer width.
+
+For section boundaries, a blank line is empty or contains only ASCII spaces, tabs, or carriage returns.
+A nonblank line beginning with one of those characters continues a preceding Trailer start or continuation;
+the cherry-pick recognition anchor also accepts continuations.
+LF separates logical lines, and CRLF is normalized to LF;
+other Unicode whitespace is not a blank-line or continuation marker.
+Independent whitespace and control-character Rules still apply, including to tabs and standalone CRs.
+See the message format reference for recognition conditions and boundary diagnostics.
 
 ## Git and Prefix Resolution
 
