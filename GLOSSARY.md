@@ -44,6 +44,10 @@ _Avoid_: footer entry
 A paragraph recognized as containing one or more Trailers; unconsumed prose remains part of the Body.
 _Avoid_: Footer candidate
 
+**Known Trailer key**:
+A Trailer key that can anchor recognition of a mixed Trailer block. It is not necessarily required
+or permitted by a Lint Rule.
+
 **Breaking-change heading**:
 The case-sensitive `BREAKING CHANGE` heading that introduces a free-form explanation of an incompatible change.
 _Avoid_: breaking-change Trailer

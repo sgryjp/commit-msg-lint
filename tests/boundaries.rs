@@ -173,13 +173,97 @@ fn known_key_threshold_ignores_continuations_and_preserves_prose_width() {
 }
 
 #[test]
+fn each_builtin_key_anchors_mixed_blocks_at_but_not_below_the_threshold() {
+    for key in [
+        "Signed-off-by",
+        "Co-authored-by",
+        "Reviewed-by",
+        "Acked-by",
+        "Tested-by",
+        "Reported-by",
+        "Suggested-by",
+        "Helped-by",
+        "Approved-by",
+        "Refs",
+        "on-behalf-of",
+    ] {
+        let mixed_case: String = key
+            .chars()
+            .enumerate()
+            .map(|(i, c)| {
+                if i % 2 == 0 {
+                    c.to_ascii_uppercase()
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect();
+        for variant in [key, mixed_case.as_str(), &key.to_ascii_uppercase()] {
+            let value = "x".repeat(73);
+            let accepted =
+                format!("feat: change\n\none\ntwo\nthree\n{variant}: {value}\n continuation\n");
+            assert_eq!(
+                diagnostics(&accepted),
+                vec![
+                    (6, "footer-max-width", Severity::Error),
+                    (6, "section-separator", Severity::Error),
+                ],
+                "{variant}: 25% boundary"
+            );
+            let rejected = format!(
+                "feat: change\n\none\ntwo\nthree\nfour\n{variant}: {value}\n continuation\n"
+            );
+            assert_eq!(
+                diagnostics(&rejected),
+                vec![(7, "body-max-width", Severity::Error),],
+                "{variant}: below 25%"
+            );
+        }
+    }
+}
+
+#[test]
+fn refs_anchors_mixed_blocks_but_still_requires_a_valid_separator() {
+    assert_eq!(
+        diagnostics("feat: change\n\nprose\nRefs:#123\n"),
+        vec![
+            (4, "section-separator", Severity::Error),
+            (4, "trailer-format", Severity::Error),
+        ]
+    );
+    assert!(diagnostics("feat: change\n\nprose\nRefs #123\n").is_empty());
+}
+
+#[test]
+fn unregistered_keys_do_not_anchor_mixed_blocks_even_above_the_threshold() {
+    for key in [
+        "Fixes",
+        "Link",
+        "Cc",
+        "Co-developed-by",
+        "Reviewed",
+        "Reviewed-by-extra",
+        "Other",
+    ] {
+        let input = format!("feat: change\n\nprose\n{key}: {}\n", "x".repeat(73));
+        assert_eq!(
+            diagnostics(&input),
+            vec![(4, "body-max-width", Severity::Error)],
+            "{key}"
+        );
+    }
+}
+
+#[test]
 fn custom_keys_anchor_mixed_blocks_case_insensitively() {
     let input = format!("feat: change\n\nprose\npRoJeCt-Id: {}\n", "x".repeat(73));
     assert_eq!(
         diagnostics(&input),
         vec![(4, "body-max-width", Severity::Error)]
     );
-    let config = Config::parse(r#"{"version":1,"trailer":{"known-keys":["Project-ID"]}}"#).unwrap();
+    let config =
+        Config::parse(r#"{"version":1,"trailer":{"additional-known-keys":["Project-ID"]}}"#)
+            .unwrap();
     let actual: Vec<_> = lint(&input, &config)
         .into_iter()
         .map(|d| (d.line, d.rule, d.severity))
