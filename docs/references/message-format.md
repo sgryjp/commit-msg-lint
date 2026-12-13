@@ -101,6 +101,11 @@ while excess blank lines report it on the first excess blank line.
 A Footer can follow the Header directly after one or more blank lines, or follow the Body after at least one blank line.
 Trailing blank lines do not affect recognition of the final content paragraph.
 
+> [!NOTE]
+> Due to a current implementation limitation,
+> `section-separator` does not report excess blank lines after the Header
+> when the first nonblank line is a recognized Trailer, even if later unconsumed prose is Body.
+
 ## Footer and Trailer detection
 
 Only the last nonblank paragraph after the Header is considered for ordinary Trailers.

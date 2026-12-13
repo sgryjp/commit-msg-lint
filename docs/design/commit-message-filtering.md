@@ -65,11 +65,16 @@ Normalization and the treatment of whitespace and control characters are otherwi
 
 The first remaining logical line is the Header.
 A Header-only message needs no separator; when Body content follows,
-exactly one blank line separates it from the Header.
+exactly one blank line is required between it and the Header.
 A recognized Footer can follow the Header or Body after at least one blank line.
 Only the last nonblank paragraph after the Header is considered for ordinary Trailer recognition;
 unconsumed prose remains Body, and a missing separator before the first recognized Trailer line is diagnosed.
 Breaking-change headings and their explanations use Body width, while recognized Trailer lines use Footer width.
+
+> [!NOTE]
+> Due to a current implementation limitation,
+> `section-separator` does not report excess blank lines after the Header
+> when the first nonblank line is a recognized Trailer, even if later unconsumed prose is Body.
 
 For section boundaries, a blank line is empty or contains only ASCII spaces, tabs, or carriage returns.
 A nonblank line beginning with one of those characters continues a preceding Trailer start or continuation;
