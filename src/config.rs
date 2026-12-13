@@ -378,8 +378,10 @@ impl Config {
             return Err("version must be 1".into());
         }
 
-        let mut config = Self::default();
-        config.ignore = raw.ignore;
+        let mut config = Self {
+            ignore: raw.ignore,
+            ..Self::default()
+        };
         if raw
             .trailer
             .additional_known_keys
