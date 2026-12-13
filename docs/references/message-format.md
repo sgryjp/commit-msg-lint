@@ -122,8 +122,8 @@ it counts as a known start for recognizing a mixed paragraph and is checked only
 The paragraph is recognized if all its lines are Trailer starts or continuations,
 or if at least one start has a known key and starts make up at least 25% of starts plus unconsumed lines.
 Continuations do not count toward the threshold.
-The built-in known keys are `Signed-off-by`, `Co-authored-by`, `Reviewed-by`, `Acked-by`, `Tested-by`,
-`Reported-by`, `Suggested-by`, `Helped-by`, `Approved-by`, `Refs`, and `on-behalf-of`.
+The built-in known keys are `Signed-off-by`, `Co-authored-by`, `Reviewed-by`, `Acked-by`, `Tested-by`, `Reported-by`,
+`Suggested-by`, `Helped-by`, `Approved-by`, `Refs`, and `on-behalf-of`.
 `trailer.additional-known-keys` adds project keys.
 Matching is ASCII case-insensitive; recognizing a key does not make it allowed or required by a Lint Rule.
 This intentionally recognizes an all-Trailer paragraph with unfamiliar keys,
