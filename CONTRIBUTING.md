@@ -38,6 +38,12 @@ On Windows, you may need to use the Python launcher:
 python scripts/check_fixture_discovery.py
 ```
 
+### Tests for ignored messages
+
+Use `lint` and `lint_filtered` in `tests/library_ignore.rs` to cover matching and filtering.
+Keep CLI cases focused on input selection, configuration, diagnostics, and exit codes.
+For `--edit`, give the file and standard input different expected outcomes.
+
 ### Configuration schema
 
 The generated `site/commit-msg-lint.schema.json` is published on GitHub Pages and tracks `main`.
