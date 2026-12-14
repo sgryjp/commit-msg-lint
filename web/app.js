@@ -20,13 +20,17 @@ const editor = new EditorView({
   state: EditorState.create({
     doc: 'feat: add parser',
     extensions: [
-      history(), keymap.of([...defaultKeymap, ...historyKeymap, ...lintKeymap]),
+      history(),
+      keymap.of([...defaultKeymap, ...historyKeymap, ...lintKeymap]),
       EditorView.contentAttributes.of({ 'aria-labelledby': 'message-label' }),
       EditorView.lineWrapping,
-      EditorView.updateListener.of(update => {
+      EditorView.updateListener.of((update) => {
         if (update.docChanged && !scheduled) {
           scheduled = true;
-          queueMicrotask(() => { scheduled = false; render(); });
+          queueMicrotask(() => {
+            scheduled = false;
+            render();
+          });
         }
       }),
     ],
@@ -50,7 +54,10 @@ function render() {
       button.className = d.severity;
       button.textContent = `${d.line}: ${d.severity}[${d.rule}] ${d.message}`;
       button.addEventListener('click', () => {
-        editor.dispatch({ selection: { anchor: d.from, head: d.to }, scrollIntoView: true });
+        editor.dispatch({
+          selection: { anchor: d.from, head: d.to },
+          scrollIntoView: true,
+        });
         editor.focus();
       });
       li.append(button);
@@ -62,12 +69,22 @@ function render() {
     li.textContent = String(e);
     result.append(li);
   }
-  editor.dispatch(setDiagnostics(editor.state, diagnostics.map(d => ({
-    from: d.from, to: d.to, severity: d.severity,
-    message: `${d.severity}[${d.rule}] ${d.message}`,
-  }))));
+  editor.dispatch(
+    setDiagnostics(
+      editor.state,
+      diagnostics.map((d) => ({
+        from: d.from,
+        to: d.to,
+        severity: d.severity,
+        message: `${d.severity}[${d.rule}] ${d.message}`,
+      })),
+    ),
+  );
 }
 
 config.addEventListener('input', render);
-resetConfig.addEventListener('click', () => { config.value = defaults; render(); });
+resetConfig.addEventListener('click', () => {
+  config.value = defaults;
+  render();
+});
 render();
