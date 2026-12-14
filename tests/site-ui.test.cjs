@@ -31,6 +31,7 @@ async function setup() {
   EditorView.updateListener = { of: x => x };
   const EditorState = { create: ({ doc, extensions }) => ({ doc: { toString: () => doc }, extensions }) };
   const setDiagnostics = (_, diagnostics) => diagnostics;
+  const lineNumberExtension = {};
   const calls = [];
   const lint = (message, config) => {
     calls.push([message, config]);
@@ -40,15 +41,21 @@ async function setup() {
   await vm.runInNewContext(`(async () => { ${source} })()`, {
     document: { getElementById: id => elements[id], createElement: element },
     EditorView, EditorState, setDiagnostics, lint, init: async () => {}, defaultConfig: () => 'defaults',
-    keymap: { of: x => x }, defaultKeymap: [], historyKeymap: [], lintKeymap: [], history: () => ({}), queueMicrotask,
+    keymap: { of: x => x }, defaultKeymap: [], historyKeymap: [], lintKeymap: [], history: () => ({}),
+    lineNumbers: () => lineNumberExtension, queueMicrotask,
   });
-  return { elements, editor, calls };
+  return { elements, editor, calls, lineNumberExtension };
 }
 
 test('page labels the editor and retains the configuration textarea', () => {
   assert.match(html, /id="message-label">Commit message/);
   assert.match(html, /<label for="config">Configuration \(JSONC, optional\)<\/label>/);
   assert.match(html, /<textarea id="config"[^>]* disabled>/);
+});
+
+test('message editor displays line numbers', async () => {
+  const { editor, lineNumberExtension } = await setup();
+  assert.ok(editor.state.extensions.includes(lineNumberExtension));
 });
 
 test('configuration edits update diagnostics, errors clear marks, and reset preserves the message', async () => {
