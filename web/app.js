@@ -1,5 +1,5 @@
 import { EditorState } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { lintKeymap, setDiagnostics } from '@codemirror/lint';
 import init, { defaultConfig, lint } from './pkg/commit_msg_lint_web.js';
@@ -20,6 +20,7 @@ const editor = new EditorView({
   state: EditorState.create({
     doc: 'feat: add parser',
     extensions: [
+      lineNumbers(),
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap, ...lintKeymap]),
       EditorView.contentAttributes.of({ 'aria-labelledby': 'message-label' }),
