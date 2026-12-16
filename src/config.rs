@@ -721,7 +721,7 @@ mod tests {
     #[test]
     fn repository_configuration_preserves_its_allowed_types() {
         let config = Config::parse(include_str!("../commit-msg-lint.jsonc")).unwrap();
-        assert_eq!(config.types, ["chore", "docs", "feat", "test"]);
+        assert_eq!(config.types, ["chore", "docs", "feat", "refactor", "test"]);
     }
 
     #[test]
