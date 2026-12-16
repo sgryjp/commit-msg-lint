@@ -135,6 +135,61 @@ pub(crate) struct RuleMetadata {
     pub(crate) description: &'static str,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TrailerPolicySetting {
+    AllowedKeys,
+    RequiredKeys,
+    KeyCase,
+}
+
+impl TrailerPolicySetting {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::AllowedKeys => "allowed-keys",
+            Self::RequiredKeys => "required-keys",
+            Self::KeyCase => "key-case",
+        }
+    }
+
+    fn is_configured(self, config: &Config) -> bool {
+        match self {
+            Self::AllowedKeys => config.trailer_allowed_keys.is_some(),
+            Self::RequiredKeys => config.trailer_required_keys.is_some(),
+            Self::KeyCase => config.trailer_key_case.is_some(),
+        }
+    }
+}
+
+pub(crate) struct TrailerPolicyMetadata {
+    pub(crate) rule_id: &'static str,
+    pub(crate) setting: TrailerPolicySetting,
+    pub(crate) default_severity: Severity,
+}
+
+pub(crate) const TRAILER_POLICY_METADATA: &[TrailerPolicyMetadata] = &[
+    TrailerPolicyMetadata {
+        rule_id: "trailer-key-enum",
+        setting: TrailerPolicySetting::AllowedKeys,
+        default_severity: Severity::Warning,
+    },
+    TrailerPolicyMetadata {
+        rule_id: "trailer-key-required",
+        setting: TrailerPolicySetting::RequiredKeys,
+        default_severity: Severity::Error,
+    },
+    TrailerPolicyMetadata {
+        rule_id: "trailer-key-case",
+        setting: TrailerPolicySetting::KeyCase,
+        default_severity: Severity::Warning,
+    },
+];
+
+pub(crate) fn trailer_policy_metadata(rule_id: &str) -> Option<&'static TrailerPolicyMetadata> {
+    TRAILER_POLICY_METADATA
+        .iter()
+        .find(|metadata| metadata.rule_id == rule_id)
+}
+
 // Preserve the public Rule ID list without maintaining a second copy of the IDs.
 macro_rules! define_rules {
     ($($id:literal => $kind:ident, $description:literal);+ $(;)?) => {
@@ -280,12 +335,8 @@ impl Default for Config {
                             metadata.kind,
                             RuleKind::Scope | RuleKind::TrailerPolicy
                         ),
-                        severity: if matches!(metadata.id, "trailer-key-enum" | "trailer-key-case")
-                        {
-                            Severity::Warning
-                        } else {
-                            Severity::Error
-                        },
+                        severity: trailer_policy_metadata(metadata.id)
+                            .map_or(Severity::Error, |policy| policy.default_severity),
                         thresholds: metadata.kind.default_thresholds().to_vec(),
                     },
                 )
@@ -499,15 +550,9 @@ impl Config {
         config.trailer_allowed_keys = raw.trailer.allowed_keys;
         config.trailer_required_keys = raw.trailer.required_keys;
         config.trailer_key_case = raw.trailer.key_case;
-        for (id, present) in [
-            ("trailer-key-enum", config.trailer_allowed_keys.is_some()),
-            (
-                "trailer-key-required",
-                config.trailer_required_keys.is_some(),
-            ),
-            ("trailer-key-case", config.trailer_key_case.is_some()),
-        ] {
-            config.rules.get_mut(id).unwrap().enabled = present;
+        for policy in TRAILER_POLICY_METADATA {
+            let present = policy.setting.is_configured(&config);
+            config.rules.get_mut(policy.rule_id).unwrap().enabled = present;
         }
         if let Some(types) = raw.conventional.types {
             config.types = types;
@@ -570,25 +615,13 @@ impl Config {
         if config.rules["scope-enum"].enabled && config.allowed_scopes.is_none() {
             return Err("scope-enum requires allowed-scopes".into());
         }
-        for (id, setting_present, setting) in [
-            (
-                "trailer-key-enum",
-                config.trailer_allowed_keys.is_some(),
-                "allowed-keys",
-            ),
-            (
-                "trailer-key-required",
-                config.trailer_required_keys.is_some(),
-                "required-keys",
-            ),
-            (
-                "trailer-key-case",
-                config.trailer_key_case.is_some(),
-                "key-case",
-            ),
-        ] {
-            if config.rules[id].enabled && !setting_present {
-                return Err(format!("{id} requires trailer {setting}"));
+        for policy in TRAILER_POLICY_METADATA {
+            if config.rules[policy.rule_id].enabled && !policy.setting.is_configured(&config) {
+                return Err(format!(
+                    "{} requires trailer {}",
+                    policy.rule_id,
+                    policy.setting.name()
+                ));
             }
         }
         Ok(config)

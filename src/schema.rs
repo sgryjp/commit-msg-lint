@@ -2,7 +2,9 @@
 
 use serde_json::{Map, json};
 
-use crate::config::{Config, RULE_METADATA, RuleKind};
+use crate::config::{
+    Config, RULE_METADATA, RuleKind, TRAILER_POLICY_METADATA, trailer_policy_metadata,
+};
 
 /// Returns a deterministic, pretty-printed Draft-07 configuration schema.
 pub fn config_schema_json() -> Result<String, serde_json::Error> {
@@ -18,11 +20,15 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
         }
         properties.insert("enabled".into(), enabled);
         if metadata.kind.supports_severity() {
+            let default_severity = trailer_policy_metadata(metadata.id)
+                .map_or(crate::config::Severity::Error, |policy| {
+                    policy.default_severity
+                });
             properties.insert(
                 "severity".into(),
                 json!({
                     "type": "string", "enum": ["warning", "error"],
-                    "default": if matches!(metadata.id, "trailer-key-enum" | "trailer-key-case") { "warning" } else { "error" },
+                    "default": default_severity.to_string(),
                     "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds."
                 }),
             );
@@ -192,11 +198,9 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
             }
         ]
     });
-    for (id, setting) in [
-        ("trailer-key-enum", "allowed-keys"),
-        ("trailer-key-required", "required-keys"),
-        ("trailer-key-case", "key-case"),
-    ] {
+    for policy in TRAILER_POLICY_METADATA {
+        let id = policy.rule_id;
+        let setting = policy.setting.name();
         schema["allOf"].as_array_mut().unwrap().push(json!({
             "if": {
                 "required": ["rules"], "properties": {"rules": {
