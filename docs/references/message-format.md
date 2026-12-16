@@ -124,17 +124,33 @@ or if at least one start has a known key and starts make up at least 25% of star
 Continuations do not count toward the threshold.
 The built-in known keys are `Signed-off-by`, `Co-authored-by`, `Reviewed-by`, `Acked-by`, `Tested-by`, `Reported-by`,
 `Suggested-by`, `Helped-by`, `Approved-by`, `Refs`, and `on-behalf-of`.
-`trailer.additional-known-keys` adds project keys.
+`trailer.additional-known-keys`, `trailer.allowed-keys`, and `trailer.required-keys` add project anchors.
+Configured policy keys remain anchors even when their corresponding rules are disabled.
 Matching is ASCII case-insensitive; recognizing a key does not make it allowed or required by a lint rule.
+Conversely, required keys are allowed when an allow-list is configured,
+but other known keys are not automatically allowed.
+See [Trailer settings](configuration.md#trailer-settings) for policy configuration.
+
 This intentionally recognizes an all-trailer paragraph with unfamiliar keys,
 while requiring a known key to keep incidental `Note:` prose from becoming a footer.
 In an accepted mixed paragraph, unconsumed lines remain part of the body
 and only trailer lines receive footer width checks.
 Prose immediately before the first trailer causes a `section-separator` diagnostic on that trailer.
 In a rejected paragraph all lines remain part of the body.
+Adding an anchor can therefore reclassify a mixed paragraph,
+changing body or footer width diagnostics and exposing separator, trailer format, value, or key diagnostics.
+Disabling a policy rule does not remove its configured anchors or reverse that classification.
 `trailer-format` checks recognized starts for a colon followed by a space or an empty value; for example,
 `Refs:value` and `Refs : value` have invalid separators.
 `trailer-empty-value` separately reports a trailer whose start line and continuation lines carry no value.
+The optional key rules check only recognized ordinary trailer starts;
+a key-shaped line left in the body neither receives key diagnostics nor satisfies a required key.
+The required-key rule also checks messages with no recognized trailer block.
+An empty-valued recognized trailer counts as present, even if its separator or value is diagnosed separately.
+Unknown-key and case violations can both be reported on the same key.
+Missing keys are reported at the beginning of the first logical header line,
+retaining original input positions when filtering is applied.
+Ignored messages bypass these checks.
 
 An unindented, case-sensitive `BREAKING CHANGE` followed by a colon marker at the beginning of a post-header paragraph
 is a breaking-change heading, distinct from ordinary trailers.
@@ -164,8 +180,8 @@ see the [Git configuration manual](https://git-scm.com/docs/git-config).
 The linter does not read Git's trailer configuration.
 It recognizes colon-separated starts and checks them for `:` or `: `,
 and uses its own known-key registry to anchor mixed paragraphs.
-The built-in keys and the project setting `trailer.additional-known-keys` are described in
-[Footer and trailer detection](#footer-and-trailer-detection).
+The built-in keys and the project recognition
+and policy settings are described in [Footer and trailer detection](#footer-and-trailer-detection).
 Git permits spaces or tabs between a key and its separator,
 while this linter reports such spacing as an invalid trailer separator.
 The linter also reports an empty recognized trailer value by default; Git's parser can extract an empty value.
@@ -218,6 +234,7 @@ body width applies to unconsumed prose and breaking-change headings and explanat
 See the [Lint rules reference](lint-rules.md) for threshold overrides and the other rule defaults.
 
 Diagnostics are sorted by line number and then rule ID.
-By default, enabled non-width rules report errors.
+By default, enabled non-width rules report errors,
+except that configured `trailer-key-enum` and `trailer-key-case` report warnings.
 Warnings do not fail the CLI unless `--strict` is used; errors fail it regardless.
 See the [Lint rules reference](lint-rules.md#rule-settings) for enabling, disabling, and changing the severity of rules.

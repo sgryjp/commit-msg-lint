@@ -112,6 +112,120 @@
           "conventional"
         ]
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "rules": {
+            "properties": {
+              "trailer-key-enum": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            },
+            "required": [
+              "trailer-key-enum"
+            ]
+          }
+        },
+        "required": [
+          "rules"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trailer": {
+            "required": [
+              "allowed-keys"
+            ]
+          }
+        },
+        "required": [
+          "trailer"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rules": {
+            "properties": {
+              "trailer-key-required": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            },
+            "required": [
+              "trailer-key-required"
+            ]
+          }
+        },
+        "required": [
+          "rules"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trailer": {
+            "required": [
+              "required-keys"
+            ]
+          }
+        },
+        "required": [
+          "trailer"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rules": {
+            "properties": {
+              "trailer-key-case": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            },
+            "required": [
+              "trailer-key-case"
+            ]
+          }
+        },
+        "required": [
+          "rules"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trailer": {
+            "required": [
+              "key-case"
+            ]
+          }
+        },
+        "required": [
+          "trailer"
+        ]
+      }
     }
   ],
   "allowTrailingCommas": true,
@@ -138,6 +252,13 @@
         "severity"
       ],
       "type": "object"
+    },
+    "trailer-key": {
+      "not": {
+        "pattern": "[^A-Za-z0-9-]"
+      },
+      "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+      "type": "string"
     }
   },
   "description": "JSONC configuration overrides built-in defaults. The parser also validates JSONC syntax, duplicate keys, and threshold ordering.",
@@ -555,6 +676,66 @@
           },
           "type": "object"
         },
+        "trailer-key-case": {
+          "additionalProperties": false,
+          "description": "Checks the case of recognized trailer keys.",
+          "properties": {
+            "enabled": {
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "severity": {
+              "default": "warning",
+              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "trailer-key-enum": {
+          "additionalProperties": false,
+          "description": "Checks that recognized trailer keys are permitted.",
+          "properties": {
+            "enabled": {
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "severity": {
+              "default": "warning",
+              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "trailer-key-required": {
+          "additionalProperties": false,
+          "description": "Checks that required trailer keys are present.",
+          "properties": {
+            "enabled": {
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "severity": {
+              "default": "error",
+              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
         "type-case": {
           "additionalProperties": false,
           "description": "Checks that the Type contains no uppercase ASCII letters.",
@@ -602,7 +783,7 @@
     },
     "trailer": {
       "additionalProperties": false,
-      "description": "Settings for recognizing Trailer blocks, not rules permitting keys.",
+      "description": "Trailer recognition and key policy settings.",
       "properties": {
         "additional-known-keys": {
           "default": [],
@@ -613,6 +794,29 @@
             },
             "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
             "type": "string"
+          },
+          "type": "array"
+        },
+        "allowed-keys": {
+          "description": "Permitted keys, combined with required-keys; omission permits any recognized key. Setting enables trailer-key-enum. These keys anchor mixed trailer blocks even when the rule is disabled.",
+          "items": {
+            "$ref": "#/definitions/trailer-key"
+          },
+          "type": "array"
+        },
+        "key-case": {
+          "description": "Case pattern for recognized trailer keys. Setting enables trailer-key-case.",
+          "enum": [
+            "sentence-kebab-case",
+            "kebab-case",
+            "pascal-kebab-case"
+          ],
+          "type": "string"
+        },
+        "required-keys": {
+          "description": "Required keys, also permitted when allowed-keys is set. Setting enables trailer-key-required. These keys anchor mixed trailer blocks even when the rule is disabled.",
+          "items": {
+            "$ref": "#/definitions/trailer-key"
           },
           "type": "array"
         }

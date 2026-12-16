@@ -158,6 +158,37 @@ See [Footer and trailer detection](message-format.md#footer-and-trailer-detectio
 Unconsumed prose and `BREAKING CHANGE` headings are not checked.
 See [Footer and trailer detection](message-format.md#footer-and-trailer-detection) for details.
 
+### `trailer-key-enum`
+
+- **Default:** disabled; warning when `trailer.allowed-keys` is specified
+- **Checks:** Each recognized ordinary trailer key is in the ASCII case-insensitive union of `allowed-keys`
+  and `required-keys`.
+
+Reports each disallowed occurrence on its key.
+Known recognition keys are not automatically allowed.
+Omitting `allowed-keys` leaves keys unrestricted; an empty list permits only required keys.
+
+### `trailer-key-required`
+
+- **Default:** disabled; error when `trailer.required-keys` is specified
+- **Checks:** Each distinct required key appears in a recognized ordinary trailer, ignoring ASCII case.
+
+Reports each missing key separately at the beginning of the first logical header line, with a zero-length range.
+An empty value still counts as present; `trailer-empty-value` checks it independently.
+A key-shaped line left as body text does not satisfy this rule.
+
+### `trailer-key-case`
+
+- **Default:** disabled; warning when `trailer.key-case` is specified
+- **Checks:** Each recognized ordinary trailer key follows the configured case pattern.
+
+Reports each violation on its key.
+A key can violate both this rule and `trailer-key-enum`; separator and value checks also run independently.
+
+These key rules do not check `BREAKING CHANGE` headings, cherry-pick markers, or unrecognized body text.
+Ignored messages bypass them, including the required-key check.
+For settings, activation, overrides, and patterns, see [Trailer settings](configuration.md#trailer-settings).
+
 ### `line-trailing-whitespace`
 
 - **Default:** enabled, error

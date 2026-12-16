@@ -20,7 +20,6 @@ const BUILTIN_KNOWN_KEYS: &[&str] = &[
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Trailer<'a> {
-    // Retain original spelling for future rules.
     pub key: &'a str,
     pub separator: &'a str,
     pub first_value: &'a str,
@@ -102,11 +101,11 @@ fn breaking_heading(line: &str, index: usize) -> Option<Heading<'_>> {
     })
 }
 
-fn is_known_key(key: &str, additional: &[String]) -> bool {
+fn is_known_key(key: &str, additional: &[&str]) -> bool {
     BUILTIN_KNOWN_KEYS
         .iter()
         .copied()
-        .chain(additional.iter().map(String::as_str))
+        .chain(additional.iter().copied())
         .any(|known| key.eq_ignore_ascii_case(known))
 }
 
@@ -114,7 +113,7 @@ fn is_known_key(key: &str, additional: &[String]) -> bool {
 // non-continuation lines.
 const MIXED_BLOCK_RATIO: usize = 4;
 
-pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[String]) -> Option<Recognition<'a>> {
+pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[&str]) -> Option<Recognition<'a>> {
     let blank = |i: usize| is_blank_line(lines[i].text());
     let first = (1..lines.len()).find(|&i| !blank(i))?;
     let end = (first..lines.len()).rfind(|&i| !blank(i))? + 1;
@@ -141,7 +140,7 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[String]) -> Option
 fn classify_block<'a>(
     lines: &[Line<'a>],
     block: std::ops::Range<usize>,
-    known_keys: &[String],
+    known_keys: &[&str],
     trailer_lines: &mut [Option<TrailerLine<'a>>],
 ) -> Option<usize> {
     let mut first_trailer_line = None;
