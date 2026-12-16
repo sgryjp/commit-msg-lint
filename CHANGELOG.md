@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add the `trailer-empty-value` rule, reporting recognized trailers that have no value.
+- Add trailer key allow-list, required-key, and case rules, with configured policy keys anchoring mixed trailer blocks.
 
 ### Changed
 
