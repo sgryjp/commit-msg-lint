@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use jsonc_parser::{ParseOptions, parse_to_serde_value};
+use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
 pub const CONFIG_SCHEMA_URL: &str =
@@ -26,6 +27,38 @@ where
     T: Deserialize<'de>,
 {
     T::deserialize(deserializer).map(Some)
+}
+
+fn deserialize_unique_rule_map<'de, D>(
+    deserializer: D,
+) -> Result<BTreeMap<String, RawRule>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct UniqueRuleMapVisitor;
+
+    impl<'de> Visitor<'de> for UniqueRuleMapVisitor {
+        type Value = BTreeMap<String, RawRule>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("a map without duplicate keys")
+        }
+
+        fn visit_map<A>(self, mut access: A) -> Result<Self::Value, A::Error>
+        where
+            A: MapAccess<'de>,
+        {
+            let mut rules = BTreeMap::new();
+            while let Some((key, rule)) = access.next_entry()? {
+                if rules.insert(key, rule).is_some() {
+                    return Err(de::Error::custom("duplicate map key"));
+                }
+            }
+            Ok(rules)
+        }
+    }
+
+    deserializer.deserialize_map(UniqueRuleMapVisitor)
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -261,7 +294,7 @@ struct RawConfig {
     ignore: Ignore,
     #[serde(default)]
     trailer: TrailerConfig,
-    #[serde(default, with = "serde_with::rust::maps_duplicate_key_is_error")]
+    #[serde(default, deserialize_with = "deserialize_unique_rule_map")]
     rules: BTreeMap<String, RawRule>,
 }
 
