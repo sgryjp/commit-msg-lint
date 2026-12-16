@@ -20,6 +20,158 @@ fn check(validator: &jsonschema::Validator, value: &Value, expected: bool) {
 }
 
 #[test]
+fn configured_trailer_policy_enables_its_rules_with_expected_severities() {
+    let value = json!({"version": 1, "trailer": {
+        "allowed-keys": [], "required-keys": ["Ticket"], "key-case": "kebab-case"
+    }});
+    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    check(&validator, &value, true);
+    let config = Config::parse(&value.to_string()).unwrap();
+    for (id, severity) in [
+        (
+            "trailer-key-enum",
+            commit_msg_lint::config::Severity::Warning,
+        ),
+        (
+            "trailer-key-required",
+            commit_msg_lint::config::Severity::Error,
+        ),
+        (
+            "trailer-key-case",
+            commit_msg_lint::config::Severity::Warning,
+        ),
+    ] {
+        assert!(config.rules[id].enabled, "{id}");
+        assert_eq!(config.rules[id].severity, severity, "{id}");
+    }
+}
+
+#[test]
+fn trailer_policy_settings_and_overrides_match_schema_and_parser() {
+    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    let defaults = Config::default();
+    assert_eq!(defaults.trailer_allowed_keys, None);
+    assert_eq!(defaults.trailer_required_keys, None);
+    assert_eq!(defaults.trailer_key_case, None);
+    let configured = Config::parse(r#"{"version":1,"trailer":{"allowed-keys":[],"required-keys":["Ticket","ticket"],"key-case":"pascal-kebab-case"}}"#).unwrap();
+    assert_eq!(configured.trailer_allowed_keys, Some(vec![]));
+    assert_eq!(
+        configured.trailer_required_keys,
+        Some(vec!["Ticket".into(), "ticket".into()])
+    );
+    assert_eq!(
+        configured.trailer_key_case,
+        Some(commit_msg_lint::config::TrailerKeyCase::PascalKebabCase)
+    );
+    for (setting, id, valid_setting) in [
+        ("allowed-keys", "trailer-key-enum", json!([])),
+        (
+            "required-keys",
+            "trailer-key-required",
+            json!(["Ticket", "ticket"]),
+        ),
+        ("key-case", "trailer-key-case", json!("sentence-kebab-case")),
+    ] {
+        assert!(!defaults.rules[id].enabled, "{id}");
+        for (present, enabled, expected) in [
+            (false, None, true),
+            (false, Some(false), true),
+            (false, Some(true), false),
+            (true, None, true),
+            (true, Some(false), true),
+            (true, Some(true), true),
+        ] {
+            let mut value =
+                json!({"version": 1, "trailer": {}, "rules": {id: {"severity": "error"}}});
+            if present {
+                value["trailer"][setting] = valid_setting.clone();
+            }
+            if let Some(enabled) = enabled {
+                value["rules"][id]["enabled"] = json!(enabled);
+            }
+            check(&validator, &value, expected);
+            if expected {
+                let config = Config::parse(&value.to_string()).unwrap();
+                assert_eq!(
+                    config.rules[id].enabled,
+                    enabled.unwrap_or(present),
+                    "{value}"
+                );
+                assert_eq!(
+                    config.rules[id].severity,
+                    commit_msg_lint::config::Severity::Error
+                );
+            }
+        }
+        for invalid in [json!(null), json!(42)] {
+            check(
+                &validator,
+                &json!({"version": 1, "trailer": {setting: invalid}}),
+                false,
+            );
+        }
+    }
+    for setting in ["allowed-keys", "required-keys"] {
+        for (key, valid) in [
+            ("Project-123", true),
+            ("0", true),
+            ("", false),
+            ("-a", false),
+            ("a--b", false),
+            ("a-", false),
+            ("a b", false),
+            ("é", false),
+            ("a\n", false),
+        ] {
+            check(
+                &validator,
+                &json!({"version": 1, "trailer": {setting: [key]}}),
+                valid,
+            );
+        }
+        check(
+            &validator,
+            &json!({"version": 1, "trailer": {setting: [null]}}),
+            false,
+        );
+        let id = if setting == "allowed-keys" {
+            "trailer-key-enum"
+        } else {
+            "trailer-key-required"
+        };
+        check(
+            &validator,
+            &json!({"version": 1, "trailer": {setting: ["bad--key"]}, "rules": {id: {"enabled": false}}}),
+            false,
+        );
+    }
+    for case in ["sentence-kebab-case", "kebab-case", "pascal-kebab-case"] {
+        check(
+            &validator,
+            &json!({"version": 1, "trailer": {"key-case": case}}),
+            true,
+        );
+    }
+    check(
+        &validator,
+        &json!({"version": 1, "trailer": {"key-case": "camelCase"}}),
+        false,
+    );
+    let defaults: Value = serde_json::from_str(&Config::default_json().unwrap()).unwrap();
+    for id in [
+        "trailer-key-enum",
+        "trailer-key-required",
+        "trailer-key-case",
+    ] {
+        assert!(defaults["rules"].get(id).is_none());
+    }
+    assert_eq!(
+        Config::parse(&defaults.to_string()).unwrap(),
+        Config::default()
+    );
+}
+
+#[test]
 fn trailer_recognition_keys_match_the_ordinary_key_grammar() {
     let schema = schema();
     let validator = jsonschema::draft7::new(&schema).unwrap();

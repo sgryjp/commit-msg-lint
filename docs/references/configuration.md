@@ -90,6 +90,9 @@ Explicit `--config` bypasses configuration discovery, not necessarily the separa
   },
   "trailer": {
     "additional-known-keys": ["Project-ID"],
+    "allowed-keys": ["Reviewed-by", "Refs"],
+    "required-keys": ["Signed-off-by"],
+    "key-case": "sentence-kebab-case",
   },
   "rules": {
     // Warn at 51 columns and error at 73 columns.
@@ -102,10 +105,14 @@ Explicit `--config` bypasses configuration discovery, not necessarily the separa
     "subject-full-stop": {
       "enabled": false,
     },
+    "trailer-key-enum": {
+      "severity": "error",
+    },
   },
 }
 ```
 
+In this example, `Project-ID` is a recognition anchor but is not permitted by the key policy.
 The only required key is the top-level integer `version`, which must be `1`.
 All other objects and keys are optional.
 The minimal configuration file is:
@@ -114,17 +121,51 @@ The minimal configuration file is:
 { "version": 1 }
 ```
 
-## Trailer recognition
+## Trailer settings
 
-The optional `trailer.additional-known-keys` array registers additional keys for recognizing mixed trailer blocks.
-It defaults to an empty array; the built-in keys are listed under
-[Footer and trailer detection](message-format.md#footer-and-trailer-detection).
-The former name `trailer.known-keys` is not accepted; rename it to `trailer.additional-known-keys`.
-Each key must consist of ASCII alphanumeric segments joined by single hyphens.
-Matching is ASCII case-insensitive; registration does not itself require or permit a key.
-Git configuration does not alter this registry.
-Registration only anchors mixed-block recognition; it does not make a key allowed or required by a lint rule.
-See [Footer and trailer detection](message-format.md#footer-and-trailer-detection) for the recognition threshold.
+The optional `trailer` object contains:
+
+- `additional-known-keys`: An array of extra recognition anchors, empty by default.
+  The former name `trailer.known-keys` is not accepted; rename it to `trailer.additional-known-keys`.
+- `allowed-keys`: An array of permitted keys.
+  If omitted, recognized keys are unrestricted.
+  If specified, it enables `trailer-key-enum`: only keys in this array or `required-keys` are permitted.
+  An empty array permits only required keys.
+- `required-keys`: An array of keys required in each non-ignored message.
+  If omitted or empty, no keys are required.
+  Specifying it enables `trailer-key-required`.
+  Required keys are also permitted when `allowed-keys` is specified, even if `trailer-key-required` is disabled.
+  Without `allowed-keys`, required keys do not restrict other keys.
+- `key-case`: A case pattern for all recognized ordinary trailer keys.
+  If omitted, case is unrestricted.
+  Specifying it enables `trailer-key-case`.
+  The available patterns are:
+  - `sentence-kebab-case`: the first ASCII letter in the key is uppercase and the rest are lowercase,
+    such as `Signed-off-by`.
+  - `kebab-case`: all ASCII letters are lowercase, such as `signed-off-by`.
+  - `pascal-kebab-case`: the first ASCII letter in each hyphen-separated segment is uppercase
+    and the rest are lowercase, such as `Signed-Off-By`.
+
+Digits do not affect case or prevent a later letter from being first: `2Foo-3Bar` satisfies `pascal-kebab-case`.
+A key without letters satisfies every pattern.
+Key membership and requiredness use ASCII case-insensitive comparison independently of the case pattern.
+Each configured key must consist of nonempty ASCII alphanumeric segments joined by single hyphens.
+Duplicate keys, including ASCII case variants, are treated as one;
+missing-key diagnostics use the first configured spelling.
+Invalid keys are configuration errors even if their corresponding rule is disabled.
+
+Each policy setting enables its corresponding rule unless an explicit `rules` override disables it.
+Explicitly enabling a policy rule without its setting is a configuration error; an empty array counts as specified.
+Use rule-level `enabled` and `severity` overrides to control diagnostics;
+see the [Lint rules reference](lint-rules.md#built-in-rules) for defaults.
+
+Keys in `allowed-keys` and `required-keys` also anchor mixed trailer block recognition,
+even when their policy rules are disabled.
+Built-in and `additional-known-keys` anchors do not automatically permit or require a key;
+recognition and policy remain distinct.
+Git configuration does not alter these anchors.
+Adding an anchor can change which lines are classified as trailers and thus affect other diagnostics.
+See [Footer and trailer detection](message-format.md#footer-and-trailer-detection) for the threshold and consequences.
 
 ## Ignored messages
 

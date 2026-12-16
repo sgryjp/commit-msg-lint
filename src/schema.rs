@@ -2,7 +2,9 @@
 
 use serde_json::{Map, json};
 
-use crate::config::{Config, RULE_METADATA, RuleKind};
+use crate::config::{
+    Config, RULE_METADATA, RuleKind, TRAILER_POLICY_METADATA, trailer_policy_metadata,
+};
 
 /// Returns a deterministic, pretty-printed Draft-07 configuration schema.
 pub fn config_schema_json() -> Result<String, serde_json::Error> {
@@ -13,15 +15,20 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
             "type": "boolean",
             "description": "A disabled Rule produces no diagnostics."
         });
-        if metadata.kind != RuleKind::Scope {
+        if !matches!(metadata.kind, RuleKind::Scope | RuleKind::TrailerPolicy) {
             enabled["default"] = json!(true);
         }
         properties.insert("enabled".into(), enabled);
         if metadata.kind.supports_severity() {
+            let default_severity = trailer_policy_metadata(metadata.id)
+                .map_or(crate::config::Severity::Error, |policy| {
+                    policy.default_severity
+                });
             properties.insert(
                 "severity".into(),
                 json!({
-                    "type": "string", "enum": ["warning", "error"], "default": "error",
+                    "type": "string", "enum": ["warning", "error"],
+                    "default": default_severity.to_string(),
                     "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds."
                 }),
             );
@@ -46,7 +53,7 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
         rules.insert(metadata.id.into(), rule);
     }
 
-    let schema = json!({
+    let mut schema = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "commit-msg-lint configuration",
         "description": "JSONC configuration overrides built-in defaults. The parser also validates JSONC syntax, duplicate keys, and threshold ordering.",
@@ -108,7 +115,7 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
             },
             "trailer": {
                 "type": "object", "additionalProperties": false,
-                "description": "Settings for recognizing Trailer blocks, not rules permitting keys.",
+                "description": "Trailer recognition and key policy settings.",
                 "properties": {
                     "additional-known-keys": {
                         "type": "array", "default": [],
@@ -117,6 +124,18 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
                             "not": {"pattern": "[^A-Za-z0-9-]"}
                         },
                         "description": "Additional case-insensitive keys anchoring mixed Trailer blocks."
+                    },
+                    "allowed-keys": {
+                        "type": "array", "items": {"$ref": "#/definitions/trailer-key"},
+                        "description": "Permitted keys, combined with required-keys; omission permits any recognized key. Setting enables trailer-key-enum. These keys anchor mixed trailer blocks even when the rule is disabled."
+                    },
+                    "required-keys": {
+                        "type": "array", "items": {"$ref": "#/definitions/trailer-key"},
+                        "description": "Required keys, also permitted when allowed-keys is set. Setting enables trailer-key-required. These keys anchor mixed trailer blocks even when the rule is disabled."
+                    },
+                    "key-case": {
+                        "type": "string", "enum": ["sentence-kebab-case", "kebab-case", "pascal-kebab-case"],
+                        "description": "Case pattern for recognized trailer keys. Setting enables trailer-key-case."
                     }
                 }
             },
@@ -126,6 +145,10 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
             }
         },
         "definitions": {
+            "trailer-key": {
+                "type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                "not": {"pattern": "[^A-Za-z0-9-]"}
+            },
             "threshold": {
                 "type": "object", "additionalProperties": false,
                 "required": ["limit", "severity"],
@@ -175,5 +198,19 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
             }
         ]
     });
+    for policy in TRAILER_POLICY_METADATA {
+        let id = policy.rule_id;
+        let setting = policy.setting.name();
+        schema["allOf"].as_array_mut().unwrap().push(json!({
+            "if": {
+                "required": ["rules"], "properties": {"rules": {
+                    "required": [id], "properties": {id: {
+                        "required": ["enabled"], "properties": {"enabled": {"const": true}}
+                    }}
+                }}
+            },
+            "then": {"required": ["trailer"], "properties": {"trailer": {"required": [setting]}}}
+        }));
+    }
     serde_json::to_string_pretty(&schema)
 }

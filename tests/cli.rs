@@ -2284,6 +2284,30 @@ fn configured_known_trailer_warning_respects_filtering_and_strict_mode() {
 }
 
 #[test]
+fn trailer_key_policy_reports_filtered_lines_and_strict_warnings() {
+    let dir = TestDir::new();
+    fs::write(
+        dir.0.join("rules.jsonc"),
+        r#"{"version":1,"trailer":{"allowed-keys":[],"required-keys":["Project-ID"]}}"#,
+    )
+    .unwrap();
+    let message = b"# intro\nfeat: change\n\n# note\nProject-ID: value\nRefs: value\n";
+    for (args, code) in [
+        (&["--config", "rules.jsonc"][..], 0),
+        (&["--config", "rules.jsonc", "--strict"][..], 1),
+    ] {
+        let output = dir.command(args, message);
+        assert_eq!(output.status.code(), Some(code), "{}", stderr(&output));
+        assert!(stderr(&output).contains("<stdin>:6: warning[trailer-key-enum]"));
+        assert_eq!(stderr(&output).lines().count(), 1);
+    }
+
+    let output = dir.command(&["--config", "rules.jsonc"], b"# intro\nfeat: change\n");
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(stderr(&output).contains("<stdin>:2: error[trailer-key-required]"));
+}
+
+#[test]
 fn bad_git_prefix_or_configuration_fails_with_guidance_and_can_be_bypassed() {
     let dir = TestDir::new();
     dir.git(&["init", "-q"]);

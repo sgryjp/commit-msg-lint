@@ -3,7 +3,7 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::config::{Config, Severity};
+use crate::config::{Config, Severity, TrailerKeyCase};
 use crate::input::{Line, filtered_lines, input_lines};
 
 mod trailer;
@@ -77,6 +77,22 @@ pub fn is_blank_line(text: &str) -> bool {
 #[doc(hidden)]
 pub fn starts_with_git_space(text: &str) -> bool {
     text.chars().next().is_some_and(is_git_space)
+}
+
+fn valid_trailer_key_case(key: &str, pattern: TrailerKeyCase) -> bool {
+    let mut first = true;
+    for byte in key.bytes() {
+        if byte == b'-' && pattern == TrailerKeyCase::PascalKebabCase {
+            first = true;
+        } else if byte.is_ascii_alphabetic() {
+            let uppercase = first && pattern != TrailerKeyCase::KebabCase;
+            if byte.is_ascii_uppercase() != uppercase {
+                return false;
+            }
+            first = false;
+        }
+    }
+    true
 }
 
 fn forbidden_control(c: char) -> bool {
@@ -395,7 +411,15 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
     }
 
     let blank = |i: usize| is_blank_line(lines[i].text());
-    if let Some(recognition) = trailer::recognize(lines, &config.trailer_known_keys) {
+    let known_keys: Vec<&str> = config
+        .trailer_known_keys
+        .iter()
+        .chain(config.trailer_allowed_keys.iter().flatten())
+        .chain(config.trailer_required_keys.iter().flatten())
+        .map(String::as_str)
+        .collect();
+    let mut present_keys = Vec::new();
+    if let Some(recognition) = trailer::recognize(lines, &known_keys) {
         let first = recognition.first_content;
         let trailer_lines = &recognition.trailer_lines;
         let headings = &recognition.headings;
@@ -438,6 +462,30 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
             } else if let Some(trailer) = &trailer_lines[index] {
                 linter.width(line.number, "footer-max-width", text);
                 if let TrailerLine::Start(trailer) = trailer {
+                    present_keys.push(trailer.key);
+                    if let Some(allowed) = &config.trailer_allowed_keys
+                        && !allowed
+                            .iter()
+                            .chain(config.trailer_required_keys.iter().flatten())
+                            .any(|key| key.eq_ignore_ascii_case(trailer.key))
+                    {
+                        linter.report_range(
+                            line.number,
+                            "trailer-key-enum",
+                            "trailer key is not in the allowed list",
+                            line.offset..line.offset + trailer.key.len(),
+                        );
+                    }
+                    if let Some(pattern) = config.trailer_key_case
+                        && !valid_trailer_key_case(trailer.key, pattern)
+                    {
+                        linter.report_range(
+                            line.number,
+                            "trailer-key-case",
+                            format!("trailer key does not match {pattern}"),
+                            line.offset..line.offset + trailer.key.len(),
+                        );
+                    }
                     if !trailer.valid_separator() {
                         linter.report(line.number, "trailer-format", "invalid trailer separator");
                     }
@@ -447,6 +495,26 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                 }
             } else {
                 linter.width(line.number, "body-max-width", text);
+            }
+        }
+    }
+    if let Some(required) = &config.trailer_required_keys {
+        let mut checked: Vec<&str> = Vec::new();
+        for key in required {
+            if checked.iter().any(|seen| seen.eq_ignore_ascii_case(key)) {
+                continue;
+            }
+            checked.push(key);
+            if !present_keys
+                .iter()
+                .any(|present| present.eq_ignore_ascii_case(key))
+            {
+                linter.report_range(
+                    header_line,
+                    "trailer-key-required",
+                    format!("required trailer key {key} is missing"),
+                    header_offset..header_offset,
+                );
             }
         }
     }

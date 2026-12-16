@@ -28,6 +28,12 @@ Each key consists of ASCII alphanumeric segments joined by single hyphens; match
 The schema and parser both validate this shape.
 These keys help recognize mixed trailer blocks, rather than defining allowed or required keys.
 
+The optional `trailer.allowed-keys` and `trailer.required-keys` arrays use the same key grammar.
+Together with `trailer.key-case`, these settings activate their corresponding rules unless explicitly disabled;
+the schema and parser reject explicitly enabled rules without their settings.
+The configured policy keys also anchor mixed trailer block recognition, even when their rules are disabled.
+An omitted allowed list imposes no restriction; an empty list permits only required keys.
+
 The `trailer-empty-value` rule is enabled with error severity by default.
 Like other non-width rules, its schema permits `enabled` and `severity` overrides but not `thresholds`.
 It reports recognized trailers with no value on either the start line or a continuation line;

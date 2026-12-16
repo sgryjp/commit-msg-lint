@@ -48,6 +48,9 @@ _Avoid_: footer candidate
 A trailer key that can anchor recognition of a mixed trailer block. It is not necessarily required
 or permitted by a lint rule.
 
+**allowed trailer key**:
+A trailer key permitted by the team's key policy. It is not necessarily a known trailer key.
+
 **breaking-change heading**:
 The case-sensitive `BREAKING CHANGE` heading that introduces a free-form explanation of an incompatible change.
 _Avoid_: breaking-change trailer

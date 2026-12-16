@@ -88,6 +88,7 @@ pub struct Threshold {
 pub(crate) enum RuleKind {
     Standard,
     Scope,
+    TrailerPolicy,
     HeaderWidth,
     LineWidth,
 }
@@ -95,7 +96,7 @@ pub(crate) enum RuleKind {
 impl RuleKind {
     pub(crate) fn supports_severity(self) -> bool {
         match self {
-            Self::Standard | Self::Scope | Self::LineWidth => true,
+            Self::Standard | Self::Scope | Self::TrailerPolicy | Self::LineWidth => true,
             Self::HeaderWidth => false,
         }
     }
@@ -103,7 +104,7 @@ impl RuleKind {
     pub(crate) fn supports_thresholds(self) -> bool {
         match self {
             Self::HeaderWidth | Self::LineWidth => true,
-            Self::Standard | Self::Scope => false,
+            Self::Standard | Self::Scope | Self::TrailerPolicy => false,
         }
     }
 
@@ -123,7 +124,7 @@ impl RuleKind {
                 limit: 72,
                 severity: Severity::Error,
             }],
-            Self::Standard | Self::Scope => &[],
+            Self::Standard | Self::Scope | Self::TrailerPolicy => &[],
         }
     }
 }
@@ -132,6 +133,61 @@ pub(crate) struct RuleMetadata {
     pub(crate) id: &'static str,
     pub(crate) kind: RuleKind,
     pub(crate) description: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TrailerPolicySetting {
+    AllowedKeys,
+    RequiredKeys,
+    KeyCase,
+}
+
+impl TrailerPolicySetting {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::AllowedKeys => "allowed-keys",
+            Self::RequiredKeys => "required-keys",
+            Self::KeyCase => "key-case",
+        }
+    }
+
+    fn is_configured(self, config: &Config) -> bool {
+        match self {
+            Self::AllowedKeys => config.trailer_allowed_keys.is_some(),
+            Self::RequiredKeys => config.trailer_required_keys.is_some(),
+            Self::KeyCase => config.trailer_key_case.is_some(),
+        }
+    }
+}
+
+pub(crate) struct TrailerPolicyMetadata {
+    pub(crate) rule_id: &'static str,
+    pub(crate) setting: TrailerPolicySetting,
+    pub(crate) default_severity: Severity,
+}
+
+pub(crate) const TRAILER_POLICY_METADATA: &[TrailerPolicyMetadata] = &[
+    TrailerPolicyMetadata {
+        rule_id: "trailer-key-enum",
+        setting: TrailerPolicySetting::AllowedKeys,
+        default_severity: Severity::Warning,
+    },
+    TrailerPolicyMetadata {
+        rule_id: "trailer-key-required",
+        setting: TrailerPolicySetting::RequiredKeys,
+        default_severity: Severity::Error,
+    },
+    TrailerPolicyMetadata {
+        rule_id: "trailer-key-case",
+        setting: TrailerPolicySetting::KeyCase,
+        default_severity: Severity::Warning,
+    },
+];
+
+pub(crate) fn trailer_policy_metadata(rule_id: &str) -> Option<&'static TrailerPolicyMetadata> {
+    TRAILER_POLICY_METADATA
+        .iter()
+        .find(|metadata| metadata.rule_id == rule_id)
 }
 
 // Preserve the public Rule ID list without maintaining a second copy of the IDs.
@@ -159,6 +215,9 @@ define_rules! {
     "footer-max-width" => LineWidth, "Checks the width of each Footer line in Display Columns.";
     "trailer-format" => Standard, "Checks separators on recognized Trailer starts and breaking-change headings.";
     "trailer-empty-value" => Standard, "Checks that each recognized Trailer has a nonempty value.";
+    "trailer-key-enum" => TrailerPolicy, "Checks that recognized trailer keys are permitted.";
+    "trailer-key-required" => TrailerPolicy, "Checks that required trailer keys are present.";
+    "trailer-key-case" => TrailerPolicy, "Checks the case of recognized trailer keys.";
     "line-trailing-whitespace" => Standard, "Checks that Body and Footer lines have no trailing whitespace.";
     "control-character" => Standard, "Checks lines for forbidden control or bidirectional characters.";
 }
@@ -233,6 +292,24 @@ impl Default for Ignore {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrailerKeyCase {
+    SentenceKebabCase,
+    KebabCase,
+    PascalKebabCase,
+}
+
+impl fmt::Display for TrailerKeyCase {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::SentenceKebabCase => "sentence-kebab-case",
+            Self::KebabCase => "kebab-case",
+            Self::PascalKebabCase => "pascal-kebab-case",
+        })
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Config {
     pub types: Vec<String>,
@@ -240,6 +317,9 @@ pub struct Config {
     pub ambiguous_width: usize,
     pub ignore: Ignore,
     pub trailer_known_keys: Vec<String>,
+    pub trailer_allowed_keys: Option<Vec<String>>,
+    pub trailer_required_keys: Option<Vec<String>>,
+    pub trailer_key_case: Option<TrailerKeyCase>,
     pub rules: BTreeMap<String, Rule>,
 }
 
@@ -251,8 +331,12 @@ impl Default for Config {
                 (
                     metadata.id.to_string(),
                     Rule {
-                        enabled: metadata.kind != RuleKind::Scope,
-                        severity: Severity::Error,
+                        enabled: !matches!(
+                            metadata.kind,
+                            RuleKind::Scope | RuleKind::TrailerPolicy
+                        ),
+                        severity: trailer_policy_metadata(metadata.id)
+                            .map_or(Severity::Error, |policy| policy.default_severity),
                         thresholds: metadata.kind.default_thresholds().to_vec(),
                     },
                 )
@@ -270,6 +354,9 @@ impl Default for Config {
             ambiguous_width: 1,
             ignore: Ignore::default(),
             trailer_known_keys: Vec::new(),
+            trailer_allowed_keys: None,
+            trailer_required_keys: None,
+            trailer_key_case: None,
             rules,
         }
     }
@@ -302,6 +389,24 @@ struct RawConfig {
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 struct TrailerConfig {
     additional_known_keys: Vec<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_non_null_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    allowed_keys: Option<Vec<String>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_non_null_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    required_keys: Option<Vec<String>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_non_null_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    key_case: Option<TrailerKeyCase>,
 }
 
 pub(crate) fn valid_trailer_key(key: &str) -> bool {
@@ -369,9 +474,9 @@ impl Config {
         let config = Self::default();
         let rules = RULE_METADATA
             .iter()
-            // Scope rules are controlled by the conventional settings, so emitting their
-            // defaults as overrides would prevent edits to those settings from taking effect.
-            .filter(|metadata| metadata.kind != RuleKind::Scope)
+            // Setting-controlled rules must not be emitted as overrides, or edits to
+            // their settings would not activate them.
+            .filter(|metadata| !matches!(metadata.kind, RuleKind::Scope | RuleKind::TrailerPolicy))
             .map(|metadata| {
                 let rule = &config.rules[metadata.id];
                 let has_thresholds = metadata.kind.supports_thresholds();
@@ -399,6 +504,9 @@ impl Config {
             ignore: config.ignore,
             trailer: TrailerConfig {
                 additional_known_keys: config.trailer_known_keys,
+                allowed_keys: config.trailer_allowed_keys,
+                required_keys: config.trailer_required_keys,
+                key_case: config.trailer_key_case,
             },
             rules,
         })
@@ -425,7 +533,27 @@ impl Config {
                 "trailer additional-known-keys must contain only valid Trailer keys".into(),
             );
         }
+        for (name, keys) in [
+            ("allowed-keys", &raw.trailer.allowed_keys),
+            ("required-keys", &raw.trailer.required_keys),
+        ] {
+            if keys
+                .as_ref()
+                .is_some_and(|keys| keys.iter().any(|key| !valid_trailer_key(key)))
+            {
+                return Err(format!(
+                    "trailer {name} must contain only valid Trailer keys"
+                ));
+            }
+        }
         config.trailer_known_keys = raw.trailer.additional_known_keys;
+        config.trailer_allowed_keys = raw.trailer.allowed_keys;
+        config.trailer_required_keys = raw.trailer.required_keys;
+        config.trailer_key_case = raw.trailer.key_case;
+        for policy in TRAILER_POLICY_METADATA {
+            let present = policy.setting.is_configured(&config);
+            config.rules.get_mut(policy.rule_id).unwrap().enabled = present;
+        }
         if let Some(types) = raw.conventional.types {
             config.types = types;
         }
@@ -487,6 +615,15 @@ impl Config {
         if config.rules["scope-enum"].enabled && config.allowed_scopes.is_none() {
             return Err("scope-enum requires allowed-scopes".into());
         }
+        for policy in TRAILER_POLICY_METADATA {
+            if config.rules[policy.rule_id].enabled && !policy.setting.is_configured(&config) {
+                return Err(format!(
+                    "{} requires trailer {}",
+                    policy.rule_id,
+                    policy.setting.name()
+                ));
+            }
+        }
         Ok(config)
     }
 }
@@ -512,6 +649,9 @@ mod tests {
             ("footer-max-width", true, true, true),
             ("trailer-format", true, true, false),
             ("trailer-empty-value", true, true, false),
+            ("trailer-key-enum", false, true, false),
+            ("trailer-key-required", false, true, false),
+            ("trailer-key-case", false, true, false),
             ("line-trailing-whitespace", true, true, false),
             ("control-character", true, true, false),
         ];
@@ -521,7 +661,15 @@ mod tests {
         for (id, default_enabled, supports_severity, supports_thresholds) in cases {
             let default = &defaults.rules[id];
             assert_eq!(default.enabled, default_enabled, "{id}");
-            assert_eq!(default.severity, Severity::Error, "{id}");
+            assert_eq!(
+                default.severity,
+                if matches!(id, "trailer-key-enum" | "trailer-key-case") {
+                    Severity::Warning
+                } else {
+                    Severity::Error
+                },
+                "{id}"
+            );
             let expected_thresholds = match id {
                 "header-max-width" => vec![
                     Threshold {
@@ -606,7 +754,7 @@ mod tests {
     #[test]
     fn repository_configuration_preserves_its_allowed_types() {
         let config = Config::parse(include_str!("../commit-msg-lint.jsonc")).unwrap();
-        assert_eq!(config.types, ["chore", "docs", "feat", "test"]);
+        assert_eq!(config.types, ["chore", "docs", "feat", "refactor", "test"]);
     }
 
     #[test]
