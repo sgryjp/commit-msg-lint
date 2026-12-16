@@ -49,6 +49,67 @@ fn configured_keys_anchor_mixed_blocks_even_when_policy_is_disabled() {
 }
 
 #[test]
+fn configured_keys_apply_to_all_trailers_but_not_unconsumed_prose() {
+    let config = Config::parse(
+        r#"{"version":1,"trailer":{"allowed-keys":["Project-ID"],"required-keys":["Ticket"]}}"#,
+    )
+    .unwrap();
+    let all_trailers = format!(
+        "feat: change\n\nProject-ID: {}\nTicket: 42\nExternal-Ref: 123\n",
+        "x".repeat(80)
+    );
+    let diagnostics = lint(&all_trailers, &config);
+    let disallowed: Vec<_> = diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.rule == "trailer-key-enum")
+        .map(|diagnostic| &all_trailers[diagnostic.range.clone()])
+        .collect();
+    assert_eq!(disallowed, vec!["External-Ref"]);
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule == "trailer-key-required")
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule == "footer-max-width" && diagnostic.line == 3)
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule == "body-max-width" && diagnostic.line == 3)
+    );
+
+    let unconsumed = format!(
+        "feat: change\n\n{}Project-ID: {}\n",
+        "prose\n".repeat(4),
+        "x".repeat(80)
+    );
+    let diagnostics = lint(&unconsumed, &config);
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule == "trailer-key-required" && diagnostic.line == 1)
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule == "trailer-key-enum")
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule == "body-max-width" && diagnostic.line == 7)
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule == "footer-max-width" && diagnostic.line == 7)
+    );
+}
+
+#[test]
 fn required_keys_are_implicitly_allowed_without_restricting_required_only_configuration() {
     for (trailer, disabled, expected) in [
         (r#"{"required-keys":["Ticket"]}"#, false, vec![]),
