@@ -749,7 +749,7 @@
         },
         "trailer-format": {
           "additionalProperties": false,
-          "description": "Checks separators on recognized Trailer starts and breaking-change headings.",
+          "description": "Checks separators on recognized Trailer starts and breaking-change footers (BREAKING CHANGE and BREAKING-CHANGE).",
           "properties": {
             "enabled": {
               "default": true,

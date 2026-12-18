@@ -213,7 +213,7 @@ define_rules! {
     "section-separator" => Standard, "Checks Header, Body, and Footer blank-line boundaries.";
     "body-max-width" => LineWidth, "Checks the width of each Body line in Display Columns.";
     "footer-max-width" => LineWidth, "Checks the width of each Footer line in Display Columns.";
-    "trailer-format" => Standard, "Checks separators on recognized Trailer starts and breaking-change headings.";
+    "trailer-format" => Standard, "Checks separators on recognized Trailer starts and breaking-change footers (BREAKING CHANGE and BREAKING-CHANGE).";
     "trailer-empty-value" => Standard, "Checks that each recognized Trailer has a nonempty value.";
     "breaking-change-marker-style" => Standard, "Checks the combination of breaking-change markers.";
     "breaking-change-token-style" => Standard, "Checks the spelling of breaking-change footer tokens.";
