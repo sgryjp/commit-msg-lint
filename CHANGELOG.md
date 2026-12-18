@@ -7,25 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
 ### Added
 
-- Add the `trailer-empty-value` rule, reporting recognized trailers that have no value.
-- Add trailer key allow-list, required-key, and case rules, with configured policy keys anchoring mixed trailer blocks.
+- Add trailer key allow-list, required-key, and case rules, with configurable known keys.
+- Add `trailer-empty-value` to check recognized trailers for empty values.
 - Add independent breaking-change marker, footer token, and explanation rules.
+- Add inline diagnostics and line numbers to the Web demo.
 
 ### Changed
 
-- Recognize both breaking-change footer spellings and multiline explanations alike, using footer width limits.
-  The reserved `BREAKING-CHANGE` key is no longer accepted in trailer key settings.
-- Run rumdl on changed Markdown files and format changed Web JavaScript files with Biome.
-- Recognize trailer blocks in the last content paragraph, with configurable known keys.
-  A `(cherry picked from commit ` line anchors recognition without being treated as a trailer.
-  Header, body, footer, and breaking-change boundaries now determine separator and width diagnostics;
-  ordinary body prose is no longer treated as a trailer merely because it resembles one.
+- Recognize trailer blocks in the last content paragraph, including multiline values.
+  Treat both breaking-change footer spellings consistently and support multiline explanations.
+- Use header, body, footer, and breaking-change boundaries for separator and width diagnostics.
+  Ordinary body prose is no longer treated as a trailer merely because it resembles one.
   This reduces false rejections, but footer shape is not enforced on arbitrary lines: for example,
   `レビュー:値` remains part of the body and receives no trailer diagnostic.
   Unlike the distinction between recommended limits and required ones, this is a recognition boundary,
   so changing a rule's warning or error severity cannot recover those diagnostics.
+- Lint results for existing messages may change as a result of these recognition changes
+  and the new `trailer-empty-value` and `breaking-change-empty-explanation` rules, both enabled as errors by default.
+
+### Fixed
+
+- Keep the CLI name in usage messages consistent across platforms.
 
 ## [0.0.3] - 2026-11-22
 
@@ -65,7 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CLI, library, and Web demo share the same linting and configuration behavior;
   the CLI applies Git message filtering before linting by default.
 
-[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.3...HEAD
+[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.3...0.1.0
 [0.0.3]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.2...0.0.3
 [0.0.2]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.1...0.0.2
 [0.0.1]: https://github.com/sgryjp/commit-msg-lint/releases/tag/0.0.1
