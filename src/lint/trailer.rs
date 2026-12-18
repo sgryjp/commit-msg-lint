@@ -49,11 +49,10 @@ pub(super) enum TrailerLine<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Heading<'a> {
     pub index: usize,
-    // Retained for breaking-change rules; current rules validate only the delimiter.
-    #[allow(dead_code)]
     pub key: &'a str,
     pub separator: &'a str,
     pub value: &'a str,
+    pub end: usize,
 }
 
 impl Heading<'_> {
@@ -69,12 +68,14 @@ pub(super) struct Recognition<'a> {
     pub first_trailer_line: Option<usize>,
     pub trailer_lines: Vec<Option<TrailerLine<'a>>>,
     pub headings: Vec<Heading<'a>>,
+    pub breaking_lines: Vec<bool>,
+    pub footer_sequence_lines: Vec<bool>,
 }
 
 fn trailer_start(line: &str) -> Option<Trailer<'_>> {
     let colon = line.find(':')?;
     let key = line[..colon].trim_end_matches([' ', '\t']);
-    if !valid_trailer_key(key) {
+    if !valid_trailer_key(key) || key.eq_ignore_ascii_case("BREAKING-CHANGE") {
         return None;
     }
     Some(Trailer {
@@ -86,8 +87,10 @@ fn trailer_start(line: &str) -> Option<Trailer<'_>> {
 }
 
 fn breaking_heading(line: &str, index: usize) -> Option<Heading<'_>> {
-    const KEY: &str = "BREAKING CHANGE";
-    let rest = line.strip_prefix(KEY)?;
+    let key = ["BREAKING CHANGE", "BREAKING-CHANGE"]
+        .into_iter()
+        .find(|key| line.starts_with(key))?;
+    let rest = line.strip_prefix(key)?;
     let delimiter = rest.trim_start_matches([' ', '\t']);
     if !delimiter.starts_with(':') {
         return None;
@@ -95,10 +98,19 @@ fn breaking_heading(line: &str, index: usize) -> Option<Heading<'_>> {
     let colon = rest.len() - delimiter.len();
     Some(Heading {
         index,
-        key: &line[..KEY.len()],
+        key: &line[..key.len()],
         separator: &rest[..=colon],
         value: &rest[colon + 1..],
+        end: index + 1,
     })
+}
+
+fn general_footer(line: &str) -> bool {
+    let len = line
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
+        .count();
+    len > 0 && (line[len..].starts_with(": ") || line[len..].starts_with(" #"))
 }
 
 fn is_known_key(key: &str, additional: &[&str]) -> bool {
@@ -118,22 +130,68 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[&str]) -> Option<R
     let first = (1..lines.len()).find(|&i| !blank(i))?;
     let end = (first..lines.len()).rfind(|&i| !blank(i))? + 1;
     let start = (first..end).rfind(|&i| blank(i)).map_or(first, |i| i + 1);
-    let headings: Vec<_> = (first..end)
-        .filter(|&i| first > 1 && (i == first || blank(i - 1)))
-        .filter_map(|i| breaking_heading(lines[i].text(), i))
-        .collect();
     let mut trailer_lines: Vec<Option<TrailerLine<'a>>> = (0..lines.len()).map(|_| None).collect();
-    let first_trailer_line = if first > 1 && !headings.iter().any(|heading| heading.index == start)
-    {
+    let first_trailer_line = if first > 1 {
         classify_block(lines, start..end, known_keys, &mut trailer_lines)
     } else {
         None
     };
+    let mut headings: Vec<Heading<'a>> = Vec::new();
+    let mut breaking_lines = vec![false; lines.len()];
+    let mut footer_sequence_lines = vec![false; lines.len()];
+    let mut active_heading: Option<usize> = None;
+    let mut in_sequence = false;
+    let mut in_general_value = false;
+    if first > 1 {
+        for i in first..end {
+            let text = lines[i].text();
+            if let Some(trailer_line) = &trailer_lines[i] {
+                active_heading = None;
+                match trailer_line {
+                    TrailerLine::Start(_) => in_general_value = general_footer(text),
+                    TrailerLine::CherryPick => in_general_value = false,
+                    TrailerLine::Continuation => {}
+                }
+                in_sequence = true;
+                continue;
+            }
+            let heading = breaking_heading(text, i);
+            let general = general_footer(text);
+            if let Some(heading) = heading
+                .filter(|_| active_heading.is_some() || in_sequence || i == first || blank(i - 1))
+            {
+                active_heading = Some(headings.len());
+                in_general_value = false;
+                headings.push(heading);
+                breaking_lines[i] = true;
+                footer_sequence_lines[i] = true;
+                in_sequence = true;
+            } else if general
+                && (active_heading.is_some() || in_sequence || i == first || blank(i - 1))
+            {
+                active_heading = None;
+                in_general_value = true;
+                footer_sequence_lines[i] = true;
+                in_sequence = true;
+            } else if let Some(h) = active_heading {
+                breaking_lines[i] = true;
+                footer_sequence_lines[i] = true;
+                headings[h].end = i + 1;
+            } else if in_general_value && !blank(i) {
+                footer_sequence_lines[i] = true;
+            } else {
+                in_general_value = false;
+                in_sequence = false;
+            }
+        }
+    }
     Some(Recognition {
         first_content: first,
         first_trailer_line,
         trailer_lines,
         headings,
+        breaking_lines,
+        footer_sequence_lines,
     })
 }
 
@@ -256,13 +314,15 @@ mod tests {
                     index: 2,
                     key: "BREAKING CHANGE",
                     separator: "  :",
-                    value: " detail"
+                    value: " detail",
+                    end: 3,
                 },
                 Heading {
                     index: 5,
                     key: "BREAKING CHANGE",
                     separator: ":",
-                    value: ""
+                    value: "",
+                    end: 6,
                 },
             ]
         );

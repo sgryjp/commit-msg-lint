@@ -37,7 +37,7 @@ fn c_sharp_prose_remains_body_before_final_trailers() {
 }
 
 #[test]
-fn breaking_heading_explanation_does_not_turn_same_paragraph_refs_into_trailers() {
+fn ordinary_trailers_in_breaking_explanation_take_precedence() {
     let input = format!(
         "feat: change\n\nBREAKING CHANGE: new API\n{}\nRefs: {}\nSigned-off-by: name\n",
         "x".repeat(73),
@@ -46,14 +46,14 @@ fn breaking_heading_explanation_does_not_turn_same_paragraph_refs_into_trailers(
     assert_eq!(
         diagnostics(&input),
         vec![
-            (4, "body-max-width", Severity::Error),
-            (5, "body-max-width", Severity::Error)
+            (4, "footer-max-width", Severity::Error),
+            (5, "footer-max-width", Severity::Error)
         ]
     );
 }
 
 #[test]
-fn breaking_change_heading_uses_body_width_and_bare_phrase_remains_body() {
+fn breaking_change_footer_uses_footer_width_and_bare_phrase_remains_body() {
     let config = Config::parse(
         r#"{"version":1,"rules":{"body-max-width":{"thresholds":[{"limit":10,"severity":"error"}]},"footer-max-width":{"thresholds":[{"limit":100,"severity":"error"}]}}}"#,
     )
@@ -62,16 +62,13 @@ fn breaking_change_heading_uses_body_width_and_bare_phrase_remains_body() {
         .into_iter()
         .map(|d| (d.line, d.rule, d.severity))
         .collect();
-    assert_eq!(actual, vec![(3, "body-max-width", Severity::Error)]);
+    assert!(actual.is_empty());
     assert!(diagnostics("feat: change\n\nBREAKING CHANGE\n").is_empty());
 }
 
 #[test]
-fn breaking_change_headings_require_one_header_separator_and_check_each_delimiter() {
-    assert_eq!(
-        diagnostics("feat: change\n\n\nBREAKING CHANGE: detail\n"),
-        vec![(3, "section-separator", Severity::Error)]
-    );
+fn breaking_change_footers_allow_multiple_header_blanks_and_check_each_delimiter() {
+    assert!(diagnostics("feat: change\n\n\nBREAKING CHANGE: detail\n").is_empty());
     assert_eq!(
         diagnostics("feat: change\n\nBREAKING CHANGE: detail\n\nBREAKING CHANGE:x\n"),
         vec![(5, "trailer-format", Severity::Error)]
@@ -95,7 +92,7 @@ fn malformed_recognized_trailer_separator_is_reported() {
 }
 
 #[test]
-fn breaking_heading_and_its_explanation_are_body() {
+fn breaking_footer_and_its_explanation_use_footer_width() {
     let input = format!(
         "feat: change\n\nBREAKING CHANGE: {}\n{}\n",
         "x".repeat(72),
@@ -104,8 +101,8 @@ fn breaking_heading_and_its_explanation_are_body() {
     assert_eq!(
         diagnostics(&input),
         vec![
-            (3, "body-max-width", Severity::Error),
-            (4, "body-max-width", Severity::Error)
+            (3, "footer-max-width", Severity::Error),
+            (4, "footer-max-width", Severity::Error)
         ]
     );
 }
@@ -288,15 +285,18 @@ fn breaking_explanation_and_blank_separated_trailer_are_distinct() {
         diagnostics(&input),
         vec![
             (3, "trailer-format", Severity::Error),
-            (4, "body-max-width", Severity::Error),
+            (4, "footer-max-width", Severity::Error),
             (6, "footer-max-width", Severity::Error),
         ]
     );
-    assert!(diagnostics("feat: change\n\nBREAKING CHANGE:\n").is_empty());
+    assert_eq!(
+        diagnostics("feat: change\n\nBREAKING CHANGE:\n"),
+        vec![(3, "breaking-change-empty-explanation", Severity::Error)]
+    );
 }
 
 #[test]
-fn hyphenated_breaking_change_uses_ordinary_continuations() {
+fn hyphenated_breaking_change_accepts_unindented_continuations() {
     let input = format!(
         "feat: change\n\nBREAKING-CHANGE: api\n {}\n",
         "x".repeat(73)
@@ -308,7 +308,7 @@ fn hyphenated_breaking_change_uses_ordinary_continuations() {
     let input = format!("feat: change\n\nBREAKING-CHANGE: api\n{}\n", "x".repeat(73));
     assert_eq!(
         diagnostics(&input),
-        vec![(4, "body-max-width", Severity::Error)]
+        vec![(4, "footer-max-width", Severity::Error)]
     );
 }
 

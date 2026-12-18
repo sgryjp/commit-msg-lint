@@ -215,6 +215,9 @@ define_rules! {
     "footer-max-width" => LineWidth, "Checks the width of each Footer line in Display Columns.";
     "trailer-format" => Standard, "Checks separators on recognized Trailer starts and breaking-change headings.";
     "trailer-empty-value" => Standard, "Checks that each recognized Trailer has a nonempty value.";
+    "breaking-change-marker-style" => Standard, "Checks the combination of breaking-change markers.";
+    "breaking-change-token-style" => Standard, "Checks the spelling of breaking-change footer tokens.";
+    "breaking-change-empty-explanation" => Standard, "Checks that each breaking-change footer has an explanation.";
     "trailer-key-enum" => TrailerPolicy, "Checks that recognized trailer keys are permitted.";
     "trailer-key-required" => TrailerPolicy, "Checks that required trailer keys are present.";
     "trailer-key-case" => TrailerPolicy, "Checks the case of recognized trailer keys.";
@@ -310,6 +313,36 @@ impl fmt::Display for TrailerKeyCase {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BreakingChangeMarkerPolicy {
+    #[default]
+    Any,
+    RequireBang,
+    RequireFooter,
+    RequireBoth,
+    FooterOnly,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BreakingChangeTokenStyle {
+    #[default]
+    Any,
+    SpaceOnly,
+    HyphenOnly,
+}
+
+pub(crate) fn default_rule_severity(id: &str) -> Severity {
+    trailer_policy_metadata(id).map_or_else(
+        || match id {
+            "breaking-change-marker-style" | "breaking-change-token-style" => Severity::Warning,
+            _ => Severity::Error,
+        },
+        |policy| policy.default_severity,
+    )
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Config {
     pub types: Vec<String>,
@@ -320,6 +353,8 @@ pub struct Config {
     pub trailer_allowed_keys: Option<Vec<String>>,
     pub trailer_required_keys: Option<Vec<String>>,
     pub trailer_key_case: Option<TrailerKeyCase>,
+    pub breaking_change_marker_policy: BreakingChangeMarkerPolicy,
+    pub breaking_change_token_style: BreakingChangeTokenStyle,
     pub rules: BTreeMap<String, Rule>,
 }
 
@@ -335,8 +370,7 @@ impl Default for Config {
                             metadata.kind,
                             RuleKind::Scope | RuleKind::TrailerPolicy
                         ),
-                        severity: trailer_policy_metadata(metadata.id)
-                            .map_or(Severity::Error, |policy| policy.default_severity),
+                        severity: default_rule_severity(metadata.id),
                         thresholds: metadata.kind.default_thresholds().to_vec(),
                     },
                 )
@@ -357,6 +391,8 @@ impl Default for Config {
             trailer_allowed_keys: None,
             trailer_required_keys: None,
             trailer_key_case: None,
+            breaking_change_marker_policy: BreakingChangeMarkerPolicy::default(),
+            breaking_change_token_style: BreakingChangeTokenStyle::default(),
             rules,
         }
     }
@@ -466,6 +502,18 @@ struct RawRule {
         skip_serializing_if = "Option::is_none"
     )]
     thresholds: Option<Vec<Threshold>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_non_null_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    policy: Option<BreakingChangeMarkerPolicy>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_non_null_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    style: Option<BreakingChangeTokenStyle>,
 }
 
 impl Config {
@@ -486,6 +534,10 @@ impl Config {
                         enabled: Some(rule.enabled),
                         severity: (!has_thresholds).then_some(rule.severity),
                         thresholds: has_thresholds.then(|| rule.thresholds.clone()),
+                        policy: (metadata.id == "breaking-change-marker-style")
+                            .then_some(config.breaking_change_marker_policy),
+                        style: (metadata.id == "breaking-change-token-style")
+                            .then_some(config.breaking_change_token_style),
                     },
                 )
             })
@@ -546,6 +598,23 @@ impl Config {
                 ));
             }
         }
+        for (name, keys) in [
+            (
+                "additional-known-keys",
+                Some(&raw.trailer.additional_known_keys),
+            ),
+            ("allowed-keys", raw.trailer.allowed_keys.as_ref()),
+            ("required-keys", raw.trailer.required_keys.as_ref()),
+        ] {
+            if keys.is_some_and(|keys| {
+                keys.iter()
+                    .any(|key| key.eq_ignore_ascii_case("BREAKING-CHANGE"))
+            }) {
+                return Err(format!(
+                    "trailer {name} must not contain reserved key BREAKING-CHANGE"
+                ));
+            }
+        }
         config.trailer_known_keys = raw.trailer.additional_known_keys;
         config.trailer_allowed_keys = raw.trailer.allowed_keys;
         config.trailer_required_keys = raw.trailer.required_keys;
@@ -574,6 +643,18 @@ impl Config {
                 .iter()
                 .find(|metadata| metadata.id == id)
                 .ok_or_else(|| format!("unknown rule: {id}"))?;
+            if let Some(policy) = override_rule.policy {
+                if id != "breaking-change-marker-style" {
+                    return Err(format!("{id} does not support policy"));
+                }
+                config.breaking_change_marker_policy = policy;
+            }
+            if let Some(style) = override_rule.style {
+                if id != "breaking-change-token-style" {
+                    return Err(format!("{id} does not support style"));
+                }
+                config.breaking_change_token_style = style;
+            }
             let rule = config.rules.get_mut(&id).unwrap();
             if let Some(enabled) = override_rule.enabled {
                 rule.enabled = enabled;
@@ -649,6 +730,9 @@ mod tests {
             ("footer-max-width", true, true, true),
             ("trailer-format", true, true, false),
             ("trailer-empty-value", true, true, false),
+            ("breaking-change-marker-style", true, true, false),
+            ("breaking-change-token-style", true, true, false),
+            ("breaking-change-empty-explanation", true, true, false),
             ("trailer-key-enum", false, true, false),
             ("trailer-key-required", false, true, false),
             ("trailer-key-case", false, true, false),
@@ -663,7 +747,13 @@ mod tests {
             assert_eq!(default.enabled, default_enabled, "{id}");
             assert_eq!(
                 default.severity,
-                if matches!(id, "trailer-key-enum" | "trailer-key-case") {
+                if matches!(
+                    id,
+                    "trailer-key-enum"
+                        | "trailer-key-case"
+                        | "breaking-change-marker-style"
+                        | "breaking-change-token-style"
+                ) {
                     Severity::Warning
                 } else {
                     Severity::Error

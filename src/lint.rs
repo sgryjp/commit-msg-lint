@@ -3,7 +3,9 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::config::{Config, Severity, TrailerKeyCase};
+use crate::config::{
+    BreakingChangeMarkerPolicy, BreakingChangeTokenStyle, Config, Severity, TrailerKeyCase,
+};
 use crate::input::{Line, filtered_lines, input_lines};
 
 mod trailer;
@@ -223,6 +225,55 @@ impl Linter<'_> {
     }
 }
 
+fn check_marker_style(
+    linter: &mut Linter<'_>,
+    parsed: Option<&Header<'_>>,
+    header: &str,
+    line: usize,
+    offset: usize,
+    footer: bool,
+) {
+    let Some(parsed) = parsed else { return };
+    let colon = header.len() - parsed.subject.len() - 2;
+    let bang = colon > 0 && header.as_bytes()[colon - 1] == b'!';
+    let policy = linter.config.breaking_change_marker_policy;
+    let missing_bang = footer
+        && !bang
+        && matches!(
+            policy,
+            BreakingChangeMarkerPolicy::RequireBang | BreakingChangeMarkerPolicy::RequireBoth
+        );
+    let forbidden_bang = bang && policy == BreakingChangeMarkerPolicy::FooterOnly;
+    let missing_footer = bang
+        && !footer
+        && matches!(
+            policy,
+            BreakingChangeMarkerPolicy::RequireFooter | BreakingChangeMarkerPolicy::RequireBoth
+        );
+    if missing_bang {
+        linter.report_range(
+            line,
+            "breaking-change-marker-style",
+            "breaking change requires ! in the header",
+            offset + colon..offset + colon,
+        );
+    } else if forbidden_bang {
+        linter.report_range(
+            line,
+            "breaking-change-marker-style",
+            "! is forbidden in the header",
+            offset + colon - 1..offset + colon,
+        );
+    } else if missing_footer {
+        linter.report_range(
+            line,
+            "breaking-change-marker-style",
+            "breaking change requires a footer",
+            offset..offset,
+        );
+    }
+}
+
 /// Lints the original input without removing comments or scissors lines.
 /// Diagnostic ranges are half-open UTF-8 byte offsets into `input`.
 pub fn lint(input: &str, config: &Config) -> Vec<Diagnostic> {
@@ -323,7 +374,8 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         );
     }
     linter.width(header_line, "header-max-width", header);
-    if let Some(parsed) = parse_header(header) {
+    let parsed_header = parse_header(header);
+    if let Some(parsed) = &parsed_header {
         if !config
             .types
             .iter()
@@ -424,15 +476,45 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         let trailer_lines = &recognition.trailer_lines;
         let headings = &recognition.headings;
         for heading in headings {
+            let line = lines[heading.index];
+            let range = line.offset..line.offset + heading.key.len();
             if !heading.valid_separator() {
                 linter.report(
-                    lines[heading.index].number,
+                    line.number,
                     "trailer-format",
                     "invalid breaking change separator",
                 );
             }
+            let wrong_style = match config.breaking_change_token_style {
+                BreakingChangeTokenStyle::Any => false,
+                BreakingChangeTokenStyle::SpaceOnly => heading.key == "BREAKING-CHANGE",
+                BreakingChangeTokenStyle::HyphenOnly => heading.key == "BREAKING CHANGE",
+            };
+            if wrong_style {
+                linter.report_range(
+                    line.number,
+                    "breaking-change-token-style",
+                    "breaking-change footer token does not match the configured style",
+                    range.clone(),
+                );
+            }
+            if heading.value.chars().all(char::is_whitespace)
+                && (heading.index + 1..heading.end)
+                    .all(|i| lines[i].text().chars().all(char::is_whitespace))
+            {
+                linter.report_range(
+                    line.number,
+                    "breaking-change-empty-explanation",
+                    "breaking-change footer has no explanation",
+                    range,
+                );
+            }
         }
-        if first == 1 || (first > 2 && trailer_lines[first].is_none()) {
+        let first_is_footer = trailer_lines[first].is_some()
+            || (first..lines.len())
+                .take_while(|&i| recognition.footer_sequence_lines[i] || trailer_lines[i].is_some())
+                .any(|i| recognition.breaking_lines[i] || trailer_lines[i].is_some());
+        if first == 1 || (first > 2 && !first_is_footer) {
             let line = if first > 2 { lines[2] } else { lines[first] };
             linter.report_range(
                 line.number,
@@ -444,6 +526,7 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         if let Some(start) = recognition.first_trailer_line
             && start > first
             && !blank(start - 1)
+            && !recognition.footer_sequence_lines[start - 1]
         {
             linter.report_range(
                 lines[start].number,
@@ -454,12 +537,7 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         }
         for (index, line) in lines.iter().enumerate().skip(first) {
             let text = line.text();
-            if headings
-                .binary_search_by_key(&index, |heading| heading.index)
-                .is_ok()
-            {
-                linter.width(line.number, "body-max-width", text);
-            } else if let Some(trailer) = &trailer_lines[index] {
+            if let Some(trailer) = &trailer_lines[index] {
                 linter.width(line.number, "footer-max-width", text);
                 if let TrailerLine::Start(trailer) = trailer {
                     present_keys.push(trailer.key);
@@ -493,10 +571,31 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                         linter.report(line.number, "trailer-empty-value", "trailer has no value");
                     }
                 }
+            } else if recognition.breaking_lines[index] {
+                linter.width(line.number, "footer-max-width", text);
             } else {
                 linter.width(line.number, "body-max-width", text);
             }
         }
+        if first > 1 {
+            check_marker_style(
+                &mut linter,
+                parsed_header.as_ref(),
+                header,
+                header_line,
+                header_offset,
+                !headings.is_empty(),
+            );
+        }
+    } else {
+        check_marker_style(
+            &mut linter,
+            parsed_header.as_ref(),
+            header,
+            header_line,
+            header_offset,
+            false,
+        );
     }
     if let Some(required) = &config.trailer_required_keys {
         let mut checked: Vec<&str> = Vec::new();

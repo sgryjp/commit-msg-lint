@@ -30,6 +30,7 @@ Unspecified rule settings retain their defaults.
 Rule configuration is validated even for a disabled rule.
 Header component rules (`type-enum`, `type-case`, `scope-required`, `scope-enum`, `subject-empty`,
 and `subject-full-stop`) run only when the header can be parsed.
+The marker combination check also requires a parseable header and a blank line before any following content.
 
 ## Width thresholds
 
@@ -121,7 +122,8 @@ See [Display width and diagnostics](message-format.md#display-width-and-diagnost
 
 - **Default:** enabled, error
 - **Checks:** Exactly one blank line separates the header and body;
-  one or more blank lines separate a trailer block from preceding content.
+  one or more blank lines separate a footer section from the header or body.
+  Adjacent footer items need no blank line.
   A header-only message needs no separator.
 
 See [Sections and separators](message-format.md#sections-and-separators) for details.
@@ -142,10 +144,47 @@ See [Display width and diagnostics](message-format.md#display-width-and-diagnost
 See [Width thresholds](#width-thresholds) for configuration.
 See [Display width and diagnostics](message-format.md#display-width-and-diagnostics) for measurement.
 
+### `breaking-change-marker-style`
+
+- **Default:** enabled, warning; `policy: "any"`
+- **Checks:** The combination of header `!` and breaking-change footer follows the selected policy.
+
+| Policy | Neither | `!` only | Footer only | Both |
+| --- | --- | --- | --- | --- |
+| `any` | Pass | Pass | Pass | Pass |
+| `require-bang` | Pass | Pass | Violation | Pass |
+| `require-footer` | Pass | Violation | Pass | Pass |
+| `require-both` | Pass | Violation | Violation | Pass |
+| `footer-only` | Pass | Violation | Pass | Violation |
+
+Unmarked messages pass: this rule does not infer breaking changes.
+Recognized footers count even with an empty explanation, malformed separator, or disallowed spelling.
+At most one diagnostic is reported per message: a missing `!` at the header colon, a forbidden `!` at that character,
+or a missing footer at the start of the header.
+
+### `breaking-change-token-style`
+
+- **Default:** enabled, warning; `style: "any"`
+- **Checks:** Each recognized breaking-change footer uses the selected spelling: `space-only` permits `BREAKING CHANGE`,
+  `hyphen-only` permits `BREAKING-CHANGE`, and `any` permits both.
+
+### `breaking-change-empty-explanation`
+
+- **Default:** enabled, error
+- **Checks:** Each recognized breaking-change footer has at least one non-whitespace Unicode character in its
+  explanation.
+  An explanation may begin on a later line.
+
+This rule does not require a footer when only `!` is present.
+Disabling it does not enable `trailer-empty-value` for breaking-change footers.
+Token and explanation diagnostics are independent and reported at most once per footer.
+See [Footer and trailer detection](message-format.md#footer-and-trailer-detection) for recognition and boundaries.
+
 ### `trailer-format`
 
 - **Default:** enabled, error
-- **Checks:** Recognized trailer starts and breaking-change headings use the expected colon separator.
+- **Checks:** Recognized ordinary trailer starts
+  and both breaking-change footer spellings use the expected colon separator.
 
 See [Footer and trailer detection](message-format.md#footer-and-trailer-detection) for details.
 
@@ -155,7 +194,7 @@ See [Footer and trailer detection](message-format.md#footer-and-trailer-detectio
 - **Checks:** Each recognized trailer has a value.
   A value on the start line or any continuation line is enough.
 
-Unconsumed prose and `BREAKING CHANGE` headings are not checked.
+Unconsumed prose and breaking-change footers are not checked.
 See [Footer and trailer detection](message-format.md#footer-and-trailer-detection) for details.
 
 ### `trailer-key-enum`
@@ -185,7 +224,7 @@ A key-shaped line left as body text does not satisfy this rule.
 Reports each violation on its key.
 A key can violate both this rule and `trailer-key-enum`; separator and value checks also run independently.
 
-These key rules do not check `BREAKING CHANGE` headings, cherry-pick markers, or unrecognized body text.
+These key rules do not check either breaking-change footer spelling, cherry-pick markers, or unrecognized body text.
 Ignored messages bypass them, including the required-key check.
 For settings, activation, overrides, and patterns, see [Trailer settings](configuration.md#trailer-settings).
 

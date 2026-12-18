@@ -153,6 +153,9 @@ Each configured key must consist of nonempty ASCII alphanumeric segments joined 
 Duplicate keys, including ASCII case variants, are treated as one;
 missing-key diagnostics use the first configured spelling.
 Invalid keys are configuration errors even if their corresponding rule is disabled.
+The reserved key `BREAKING-CHANGE` is rejected in all three key arrays, ignoring ASCII case.
+Remove it from existing trailer settings: breaking-change footers are checked separately.
+`require-footer` can require a footer on marked breaking changes, but does not require one on every commit.
 
 Each policy setting enables its corresponding rule unless an explicit `rules` override disables it.
 Explicitly enabling a policy rule without its setting is a configuration error; an empty array counts as specified.
@@ -257,5 +260,23 @@ The implementation uses `unicode-width` 0.2.2 with Unicode 17.0.0 data.
 ## Rule settings
 
 The optional `rules` object overrides individual built-in rules.
+The breaking-change rules accept independent marker and token preferences:
+
+```jsonc
+{
+  "version": 1,
+  "rules": {
+    "breaking-change-marker-style": { "policy": "require-both" },
+    "breaking-change-token-style": { "style": "hyphen-only" },
+    "breaking-change-empty-explanation": { "severity": "warning" },
+  },
+}
+```
+
+Marker `policy` is `any` (default), `require-bang`, `require-footer`, `require-both`, or `footer-only`.
+Token `style` is `any` (default), `space-only`, or `hyphen-only`.
+Each rule also supports `enabled` and `severity`; disabling one does not change footer recognition or other rules.
+Settings are validated even when a rule is disabled.
+Unknown properties and enum values are errors.
 See the [Lint rules reference](lint-rules.md) for rule defaults, severity overrides, and width thresholds.
 For message structure and detailed rule behavior, see the [message format reference](message-format.md).
