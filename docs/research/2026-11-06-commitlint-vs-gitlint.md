@@ -2,7 +2,8 @@
 
 ## はじめに
 
-コミットメッセージの体裁を静的にチェックするツールとして広く使われている二つ、 JavaScript/Node.js 製の **commitlint**
+コミットメッセージの体裁を静的にチェックするツールとして広く使われている二つ、
+JavaScript/Node.js 製の **commitlint**
 （[conventional-changelog/commitlint](https://github.com/conventional-changelog/commitlint)）と Python 製の
 **gitlint**（[jorisroovers/gitlint](https://github.com/jorisroovers/gitlint)）を、 公式ドキュメントサイトおよび GitHub
 上のソースコードのみを一次情報源として比較する。
@@ -30,11 +31,11 @@
 
 ### 4. カスタマイズ機構
 
-- **commitlint:** プラグイン（`commitlint-plugin-*`）、ローカルルール関数、 `RuleConfigSeverity`（Warning=1 /
-  Error=2）を利用できる[^cl-plugins]。
-- **gitlint:** `extra-path` で Python クラスをロードするユーザー定義ルールと、 `contrib`
-  で任意に追加できるコミュニティルールがある。重大度は error / warning に 区別されず、ルールの結果は pass / violation
-  のみ[^gl-userrules][^gl-contrib][^gl-rules-src]。
+- **commitlint:** プラグイン（`commitlint-plugin-*`）、ローカルルール関数、
+  `RuleConfigSeverity`（Warning=1 / Error=2）を利用できる[^cl-plugins]。
+- **gitlint:** `extra-path` で Python クラスをロードするユーザー定義ルールと、
+  `contrib` で任意に追加できるコミュニティルールがある。重大度は error / warning に 区別されず、ルールの結果は pass /
+  violation のみ[^gl-userrules][^gl-contrib][^gl-rules-src]。
 
 ### 5. Conventional Commits 準拠度
 
@@ -46,15 +47,16 @@
 
 ### 6. Git フック統合
 
-- **commitlint:** 組み込みのフック管理はない。Husky などの外部ツールを使い、 `commit-msg` フックで
-  `commitlint --edit $1` を実行する[^cl-local]。
+- **commitlint:** 組み込みのフック管理はない。Husky などの外部ツールを使い、
+  `commit-msg` フックで `commitlint --edit $1` を実行する[^cl-local]。
 - **gitlint:** `gitlint install-hook` / `gitlint uninstall-hook` サブコマンドを
   標準搭載する。既存フックがある場合はインストールを拒否する。また、pre-commit framework にも対応する[^gl-hooks]。
 
 ### 7. CI 利用パターン
 
-- **commitlint:** GitHub Actions、GitLab CI、CircleCI、Bitbucket、Azure Pipelines、Travis、 Jenkins X
-  向けの公式サンプルがある。レンジ指定には `--from` / `--to` / `--last` / `--edit` などを使う[^cl-ci][^cl-cli]。
+- **commitlint:** GitHub Actions、GitLab CI、CircleCI、Bitbucket、Azure Pipelines、Travis、
+  Jenkins X 向けの公式サンプルがある。レンジ指定には `--from` / `--to` / `--last` / `--edit`
+  などを使う[^cl-ci][^cl-cli]。
 - **gitlint:** 引数なしでは最新コミットを検査する。`--commit`（単一コミット）や `--commits`（範囲 /
   複数コミット）で範囲を指定でき、stdin 経由のパイプも利用できる [^gl-ci][^gl-range]。
 
@@ -82,8 +84,8 @@
 - **commitlint:** `@commitlint/cli` の `package.json` に `"version": "21.2.4"` とあり [^cl-cli-pkg]、最新 GitHub
   リリースタグも `v21.2.4` であった[^cl-releases]。
 - **gitlint:** 最新 GitHub リリースタグは `v0.19.1`[^gl-tags]。
-  `gitlint-core` の `pyproject.toml` は `dynamic = ["version", "urls"]` とし、 hatch-vcs
-  でバージョンを管理するため、固定文字列は記載されていない[^gl-pyproject]。
+  `gitlint-core` の `pyproject.toml` は `dynamic = ["version", "urls"]` とし、
+  hatch-vcs でバージョンを管理するため、固定文字列は記載されていない[^gl-pyproject]。
 
 ## 各観点の詳細
 
@@ -136,10 +138,11 @@ gitlint は `.gitlint` という INI 形式ファイルを使う。`[general]` �
 - `type-empty`: Error、never。
 - `type-enum`: Error、always。build、chore、ci、docs、feat、fix、perf、refactor、revert、 style、test。
 
-また `parserPreset: "conventional-changelog-conventionalcommits"` が指定されており、 Conventional Commits
-準拠のパーサーが使われる[^cl-conv-index]。commitlint 本体が提供する 全ルールと既定値は `reference/rules.html`
-に整理されている。`body-case`、`scope-enum`、 `scope-case`、`scope-delimiter-style`、`trailer-exists`、`signed-off-by`、
-`breaking-change-exclamation-mark` など、config-conventional が使わないルールも多数ある [^cl-rules]。
+また `parserPreset: "conventional-changelog-conventionalcommits"` が指定されており、
+Conventional Commits 準拠のパーサーが使われる[^cl-conv-index]。commitlint 本体が提供する 全ルールと既定値は
+`reference/rules.html` に整理されている。`body-case`、`scope-enum`、
+`scope-case`、`scope-delimiter-style`、`trailer-exists`、`signed-off-by`、 `breaking-change-exclamation-mark`
+など、config-conventional が使わないルールも多数ある [^cl-rules]。
 
 **gitlint** は `gitlint-core/gitlint/rules.py` ですべてのビルトインルールを Python クラス
 として実装しており、**全て標準で有効**である[^gl-rules-src]。公式の Built-in Rules ドキュメントにも「All built-in rules
@@ -204,15 +207,16 @@ gitlint は `gitlint install-hook` / `gitlint uninstall-hook` という**専用�
 
 ### 7. CI での利用パターン
 
-commitlint の公式 CI ガイドには GitHub Actions、Travis、CircleCI、GitLab CI、Jenkins X、 Bitbucket、Azure Pipelines
-向けの設定例がある。GitHub Actions の例では push イベントで `npx commitlint --last --verbose`、pull_request イベントで
+commitlint の公式 CI ガイドには GitHub Actions、Travis、CircleCI、GitLab CI、Jenkins X、
+Bitbucket、Azure Pipelines 向けの設定例がある。GitHub Actions の例では push イベントで
+`npx commitlint --last --verbose`、pull_request イベントで
 `npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose`
 を使う[^cl-ci]。CLI リファレンスには `--from`／`--to`／`--last`／`--edit`／`--env`／`--from-last-tag`
 などが列挙されている [^cl-cli]。
 
-gitlint の CI ガイドには、追加パラメータなしで実行すると最新コミットを検査する旨と、 gitlint 自身の CI
-設定（`.github/workflows/ci.yml`）へのリンクがある。また、 `git log -1 --pretty=%B | gitlint` のように stdin
-経由でも検査できる[^gl-ci]。
+gitlint の CI ガイドには、追加パラメータなしで実行すると最新コミットを検査する旨と、
+gitlint 自身の CI 設定（`.github/workflows/ci.yml`）へのリンクがある。また、
+`git log -1 --pretty=%B | gitlint` のように stdin 経由でも検査できる[^gl-ci]。
 複数コミットや範囲は `--commit <ref>`（単一コミット）または
 `--commits <range or comma-separated list>`（範囲または複数コミット）で指定する。
 `git rev-list` が解釈できる範囲式を利用できる[^gl-range]。commitlint の `--from` / `--to`
@@ -225,8 +229,8 @@ commitlint は npm 上の shareable config（パッケージ名 `commitlint-conf
 config を extend することもできる[^cl-share]。プラグインは `commitlint-plugin-*` という命名の npm
 パッケージとして配布され、`peerDependencies` に `@commitlint/lint` を指定することが推奨されている[^cl-plugins]。
 
-gitlint は `contrib` ルール（本体に同梱され、オプトインで有効化するルール群:
-CT1、 CC1、CC2、CC3）を提供する。コミュニティで共通に使われるが、既定では強制しないルールを
+gitlint は `contrib` ルール（本体に同梱され、オプトインで有効化するルール群: CT1、
+CC1、CC2、CC3）を提供する。コミュニティで共通に使われるが、既定では強制しないルールを
 集約する設計である[^gl-contrib]。別に `extra-path` を使うユーザー定義 Python ルールもある。
 閲覧した公式ドキュメントの範囲では、npm のような外部配布ルール集の公式インデックスは 見当たらなかった。
 
@@ -250,15 +254,16 @@ linting_specific_commits、configuration/general_options である。`--target` 
 
 ### 10. コミットメッセージ編集・作成支援
 
-commitlint は `@commitlint/prompt-cli` という対話的なコミット作成ツールを提供するが、 公式ガイドには「Prompt is
-currently unmaintained — Some things might not work as expected」 という警告がある[^cl-prompt]。代替として Commitizen
-向けアダプタが 2 種類ある: `@commitlint/prompt`（`@commitlint/prompt-cli` と同様の対話操作）と
+commitlint は `@commitlint/prompt-cli` という対話的なコミット作成ツールを提供するが、
+公式ガイドには「Prompt is currently unmaintained —
+Some things might not work as expected」 という警告がある[^cl-prompt]。代替として Commitizen 向けアダプタが 2 種類ある:
+`@commitlint/prompt`（`@commitlint/prompt-cli` と同様の対話操作）と
 `@commitlint/cz-commitlint`（`cz-conventional-changelog` に着想を得た、より現代的な方式） [^cl-prompt]。
 
 gitlint の公式ドキュメント群（index ページの Features 一覧を含む）を確認した範囲では、
 対話的なコミット作成・編集を支援する機能やツールへの言及は見当たらなかった。
-Features 一覧に挙がるのは「commit message hook」「CI」「community contributed rules」、 「user-defined rules」「sane
-defaults」「easily configurable」「full unicode support」、
+Features 一覧に挙がるのは「commit message hook」「CI」「community contributed rules」、
+「user-defined rules」「sane defaults」「easily configurable」「full unicode support」、
 「production-ready」であり、対話的プロンプト機能は含まれていない[^gl-index]。
 
 ### 11. 成熟度（バージョン等、一次資料に明記されたもののみ）

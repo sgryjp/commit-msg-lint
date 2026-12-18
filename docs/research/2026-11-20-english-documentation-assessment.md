@@ -141,9 +141,9 @@ for path in sys.argv[1:]:
   る。
 - **導入時の読み順**: README のフィルタリングと無視の注意は重要だが、インストールとフックの説明にも重複している。#17 の
   ように要点をまとめて詳細にリンクする方が、意味を落とさずに探しやすさを改善できる。
-- **見出し**: `Caveats and current limitations` は具体的な内容を示す自然な名詞句で、 Google と Microsoft
-  の見出しの方向性に合う。`Caveats` だけより内容は明確だが、 単語自体になじみがない読者もいるため、より平易にするなら
-  `Things to know and current limitations` も候補となる。
+- **見出し**: `Caveats and current limitations` は具体的な内容を示す自然な名詞句で、
+  Google と Microsoft の見出しの方向性に合う。`Caveats` だけより内容は明確だが、
+  単語自体になじみがない読者もいるため、より平易にするなら `Things to know and current limitations` も候補となる。
 
 文長、受動態や用語の機械的な検出は、人が確認する箇所を探す補助として扱う。コード、コマンド、固有名や文脈による誤検出を確
 認し、意味や技術的正確さを保つ。これらの指標から CEFR を換算したり、単独で読みやすさの合否を決めたりしない。推奨と必須を

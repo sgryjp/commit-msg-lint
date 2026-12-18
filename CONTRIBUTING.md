@@ -148,7 +148,7 @@ The Markdown hook does not modify files; the configuration schema hook may updat
 To check or fix specific Markdown files directly, install rumdl separately:
 
 ```sh
-cargo install --locked rumdl --version 0.3.5
+cargo install --locked rumdl --version 0.4.2
 rumdl check README.md docs/references/cli.md
 rumdl check --fix README.md docs/references/cli.md
 ```

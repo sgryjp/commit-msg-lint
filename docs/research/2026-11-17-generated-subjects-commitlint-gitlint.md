@@ -32,8 +32,8 @@
 には追加メッセージも指定できる[^git-commit]。
 Git の autosquash はスペースを含む `fixup! `、`amend! `、`squash! ` を認識する[^git-rebase][^git-sequencer]。
 
-対象自体が特殊件名の場合を Git 2.54.0 で実測した。元の `feat: original` に対する fixup を対象に、 さらに
-`--fixup`、`--fixup=amend:`、`--squash` を作ると、それぞれ
+対象自体が特殊件名の場合を Git 2.54.0 で実測した。元の `feat: original` に対する fixup を対象に、
+さらに `--fixup`、`--fixup=amend:`、`--squash` を作ると、それぞれ
 `fixup! fixup! feat: original`、`amend! fixup! feat: original`、 `squash! fixup! feat: original`
 になった。`rebase -i --autosquash --root` の todo には元の `pick` の後にそれぞれ `fixup`、`fixup -C`、`squash`
 が並んだ。これはこの具体例の実測であり、 任意の入れ子や曖昧な対象の解決を一般化するものではない[^git-rebase]。
@@ -75,8 +75,8 @@ merge の最初の二つは `m` フラグ付きであり、文字列先頭では
 ### 入力・ルールセット
 
 CLI は通常 stdin、`--edit <file>` ではファイル、`--last` / `--from` / `--to` などでは履歴を読む。
-フック例は `commitlint --edit "$1"` である。いずれもメッセージごとに同じ ignore 判定を通り、 実際の Git
-操作や親数で特殊扱いするわけではない。`--edit` 時はパーサーに `core.commentChar` を 設定するが、ignore
+フック例は `commitlint --edit "$1"` である。いずれもメッセージごとに同じ ignore 判定を通り、
+実際の Git 操作や親数で特殊扱いするわけではない。`--edit` 時はパーサーに `core.commentChar` を 設定するが、ignore
 はそのパースより前なので、同一のフィルタ済み入力と決めつけない[^cl-cli][^cl-local][^cl-lint]。
 
 CLI にルールがない場合、ignore に一致しても CLI は `empty-rules` エラーを返す。このバージョンの `--default-config`
@@ -86,8 +86,8 @@ CLI にルールがない場合、ignore に一致しても CLI は `empty-rules
 conventional 設定は `header-max-length` を error / 100、`body-leading-blank` と `footer-leading-blank` を warning
 とし、type・subject の非空なども設定する。ignore はそれらの前で 返るため、長さも warning も出ない。ignore
 を切ると元のメッセージに設定ルールを適用する。
-実測では `amend! feat: good` は `type-empty` / `subject-empty` で失敗し、 `Revert "feat: good"` に
-`This reverts commit abc123.` を付けた場合も同じ二つで失敗した。
+実測では `amend! feat: good` は `type-empty` / `subject-empty` で失敗し、
+`Revert "feat: good"` に `This reverts commit abc123.` を付けた場合も同じ二つで失敗した。
 一方、`revert: feat: good` は同設定で成功した。これはこの設定と入力での結果であり、
 別パーサー・別ルールの一般的な結果ではない[^cl-conventional][^cl-lint]。
 
@@ -126,8 +126,8 @@ stdin、`--msg-filename`、`--staged` によるメッセージ入力では、コ
 など他の除外機構も ある。全体除外を解除しても他の除外や個別ルールの設定が残り得る[^gl-options][^gl-ignore]。
 
 既定の組み込み規則は一般的な書式であり、Conventional Commits の CT1 は opt-in contrib である。
-例えば既定 T1 は title 最大 72 文字。全体除外中は T1 も CT1 も通らない。全体除外を解除した場合も、 組み込み B6
-`body-is-missing` の `ignore-merge-commits` は別オプションで、既定 `true` のままなら merge に B6
+例えば既定 T1 は title 最大 72 文字。全体除外中は T1 も CT1 も通らない。全体除外を解除した場合も、
+組み込み B6 `body-is-missing` の `ignore-merge-commits` は別オプションで、既定 `true` のままなら merge に B6
 を適用しない[^gl-builtin][^gl-contrib][^gl-rules]。
 
 contrib CC2 `contrib-disallow-cleanup-commits` は fixup / amend / squash を拒否するルールだが、

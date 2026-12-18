@@ -27,8 +27,8 @@ Web の調査には `ketch` を使い、以下プロジェクトをローカル�
   `BREAKING-CHANGE` である。`Reviewed-by`、`Refs`、`Acked-by` も仕様に登場するが、 意味は規定されていない。Git
   も任意のキーを扱う。Git 本体の機能と Git プロジェクトの貢献方針は別である。
 - `Fixes #123` は CC の構文に合い、GitHub などで issue を閉じる記法にもなるが、既定の Git では抽出されない。
-  Linux の `Fixes: <SHA> ("<subject>")` は別の意味である。逆に `Refs:#123` は Git では抽出され得るが、 CC
-  の区切りではない。
+  Linux の `Fixes: <SHA> ("<subject>")` は別の意味である。逆に `Refs:#123` は Git では抽出され得るが、
+  CC の区切りではない。
 - 8 クローンの非マージコミット計 34,256 件では、`Signed-off-by` と `Co-authored-by` が全クローンで見つかった。
   一方、`Fixes`・`Link` が多い Linux と、`Co-authored-by` を含むコミットが過半の commitlint では分布が異なる。
   キーの許可リストや幅制限を設計する場合は、構文・キーの意味・表示上の方針を分ける必要がある。
@@ -145,8 +145,8 @@ git -c trailer.separators=: log --no-merges -5000 \
 | [textlint-ja `3a9833da89`](https://github.com/textlint-ja/textlint-rule-preset-ja-technical-writing/commit/3a9833da89624f90e37f39ac1bf0fea9d0072ecc) | 617 | 37 | 55 | `https` を除外（下記） |
 | **合計** | **34,256** | **10,342** | **4,136** | 列は排他的ではない。 |
 
-- **元の行との照合:** 件名を除いて大小文字を区別せずに検索すると、`^BREAKING CHANGE: ` は Angular 28 件、 commitlint 14
-  件、Rust と textlint-ja 各 1 件、`^Fixes #` は Angular 385 件、commitlint 23 件、MDN 28 件であった。
+- **元の行との照合:** 件名を除いて大小文字を区別せずに検索すると、`^BREAKING CHANGE: ` は Angular 28 件、
+  commitlint 14 件、Rust と textlint-ja 各 1 件、`^Fixes #` は Angular 385 件、commitlint 23 件、MDN 28 件であった。
   Linux の `(cherry picked from commit ` で始まる行は 203 件であった。いずれも出現コミット数で、Footer 率ではない。
   例えば CPython では本文中の
   [`Fixes #113329, which occurs …`](https://github.com/python/cpython/commit/025e7d278e29f3df2e95ed9daf9d9835760564c8)

@@ -7,8 +7,8 @@
   で確認した。変化するガイドは調査日時点の内容である。
 - 実測は `cargo build` 相当のビルド済み CLI、最小設定 `{"version":1}`、通常モードを使用した。
   リポジトリの `commit-msg-lint.jsonc` は Type をさらに絞るため使わない。入力は stdin、
-  一時ディレクトリで実行し、明示的に最小設定を指定した。終了コード 1 を失敗とし、 warning
-  のみは成功とした。`--strict`、設定変更、Git フックの動作は別条件である。
+  一時ディレクトリで実行し、明示的に最小設定を指定した。終了コード 1 を失敗とし、
+  warning のみは成功とした。`--strict`、設定変更、Git フックの動作は別条件である。
 
 ## 要約
 
@@ -47,8 +47,8 @@ Conventional Commits 1.0.0 は `feat`・`fix` 以外の Type を許し、Type �
 
 ### Conventional Commits 1.0.0
 
-公式の `docs: correct spelling of CHANGELOG` は成功した。同じ公式ページの次の完全な例は、 Header の 58 桁が
-warning、Footer の 90 桁が `footer-max-width` error となり失敗した[^cc]。
+公式の `docs: correct spelling of CHANGELOG` は成功した。同じ公式ページの次の完全な例は、
+Header の 58 桁が warning、Footer の 90 桁が `footer-max-width` error となり失敗した[^cc]。
 
 ```text
 feat: allow provided config object to extend other configs
@@ -56,17 +56,18 @@ feat: allow provided config object to extend other configs
 BREAKING CHANGE: `extends` key in config file is now used for extending other config files
 ```
 
-仕様が認める形を示す合成例 `FIX: prevent racing of requests` は `type-case`、 `task: update dependencies` は
-`type-enum`、公式の `docs: update ref docs.` は `subject-full-stop` で失敗した。Footer
+仕様が認める形を示す合成例 `FIX: prevent racing of requests` は `type-case`、
+`task: update dependencies` は `type-enum`、公式の `docs: update ref docs.` は `subject-full-stop` で失敗した。Footer
 幅等は仕様への明示的追加制約であり、Type の大小文字は
 仕様の非区別要件との不一致でもある。実際の発生頻度はこれらの例だけでは分からない。
 
 ### Angular
 
-Angular のガイドは `<type>(<scope>): <short summary>` を使い、許可 Type、任意 Scope、 小文字の
-Subject、末尾ピリオドなしを定める。`docs` 以外は本文必須であり、 revert は `revert:` で始める[^angular]。ガイド記載の
-`test: add missing unit tests` と、 ガイドに沿って組み立てた `revert: feat(core): add signals`
-の例は成功した。ただし成功は Angular の本文必須等を本ツールが検証したことを意味しない。
+Angular のガイドは `<type>(<scope>): <short summary>` を使い、許可 Type、任意 Scope、
+小文字の Subject、末尾ピリオドなしを定める。`docs` 以外は本文必須であり、
+revert は `revert:` で始める[^angular]。ガイド記載の `test: add missing unit tests` と、
+ガイドに沿って組み立てた `revert: feat(core): add signals` の例は成功した。ただし成功は Angular
+の本文必須等を本ツールが検証したことを意味しない。
 
 実際の履歴では Header 以外の制約にも衝突する。例えば
 [Angular のコミット](https://github.com/angular/angular/commit/fee6dbf5264a30a80dfbe6b1babb7dc53215512d)
@@ -76,19 +77,19 @@ Subject、末尾ピリオドなしを定める。`docs` 以外は本文必須で
 
 ### Drupal Core
 
-Drupal Core の公式ガイドは 2025 年 11 月以降 Conventional Commits を採用し、 `chore` の代わりに `task`
-を使うと明記する。実在例 `task: #3565943 [backport] [security hardening] Update composer to 2.9.3` は 71 桁の warning
-に加え、既定の `type-enum` error で失敗した。同ガイド中の実コミット
-`feat: #3582769 Add clickLink() to HttpKernelUiHelperTrait` と `By:` Footer は warning
-のみで成功した[^drupal][^drupal-commit]。
+Drupal Core の公式ガイドは 2025 年 11 月以降 Conventional Commits を採用し、
+`chore` の代わりに `task` を使うと明記する。実在例
+`task: #3565943 [backport] [security hardening] Update composer to 2.9.3` は 71 桁の warning に加え、既定の `type-enum`
+error で失敗した。同ガイド中の実コミット `feat: #3582769 Add clickLink() to HttpKernelUiHelperTrait` と `By:` Footer は
+warning のみで成功した[^drupal][^drupal-commit]。
 
 `task` の例は、Conventional Commits の範囲内でプロジェクトごとに Type を選ぶ実例である。既定 Type
 の固定と設定変更可能性の両方を考慮する必要がある[^cc][^config]。
 
 ### Go と Linux kernel
 
-Go 公式ガイドは変更対象の package を先頭に置き、 `math: improve Sin, Cos and Tan precision for very large arguments`
-を例示する。
+Go 公式ガイドは変更対象の package を先頭に置き、
+`math: improve Sin, Cos and Tan precision for very large arguments` を例示する。
 この一行は `math` が既定 Type にないため `type-enum` error、65 桁の warning となった。
 Go では `math` は変更種別でなく対象 package であり、文字列として偶然 Type に一致して通っても 同じ意味ではない[^go]。
 

@@ -15,8 +15,8 @@
 ## 1. 要約
 
 - `commit-msg` フックが受け取るのは「最終コミットメッセージ」ではない。
-  `git commit` が `COMMIT_EDITMSG` に書いた **cleanup 前のファイル** であり、 Git はフックの終了後に cleanup
-  を適用する。
+  `git commit` が `COMMIT_EDITMSG` に書いた **cleanup 前のファイル** であり、
+  Git はフックの終了後に cleanup を適用する。
   ファイルの中身は `-m` / `-F` か、エディターを使うかによって大きく異なる。
 - cleanup の方式は `--cleanup`、`commit.cleanup`、エディター使用の有無で決まる。
   さらに `-v` / `commit.verbose` が有効だと、方式に関係なく scissors 行以降が切り捨てられる。
@@ -30,14 +30,14 @@
   `auto` で Git が選んだ文字は、設定値からもフックの引数からも得られない。
 - scissors 行は「コメント文字 + 空白 + `------------------------ >8 ------------------------`」が 行頭にあり、LF
   で終わる行だけが一致する(ソース確認、実測)。
-- 空メッセージの判定、エンコーディング、自動生成メッセージ、trailers にも、 Git 側の規則が linter
-  の現行仕様と食い違う箇所がある(5〜7 章)。
+- 空メッセージの判定、エンコーディング、自動生成メッセージ、trailers にも、
+  Git 側の規則が linter の現行仕様と食い違う箇所がある(5〜7 章)。
 
 ## 2. 現行の commit-msg-lint の前提(比較対象)
 
 - 入力は標準入力か `--edit <path>` のファイルで、UTF-8 でなければ入力エラー(終了コード 2)になる。
-  CRLF を LF に正規化し、末尾の LF を最大 1 つ除く。コメント除去、Git の cleanup、 Unicode
-  正規化は行わない。コメント行や scissors 行も入力としてそのまま検査する。
+  CRLF を LF に正規化し、末尾の LF を最大 1 つ除く。コメント除去、Git の cleanup、
+  Unicode 正規化は行わない。コメント行や scissors 行も入力としてそのまま検査する。
   (`docs/references/message-format.md` の「Input and lines」、`docs/references/cli.md` の「Input」)
 - フック用途は `commit-msg-lint --edit "$1"` と案内している(`docs/references/cli.md`)。
 - 診断の行番号は CRLF 正規化後の 1 始まりで、`<source>` は `<stdin>` か `--edit` のパスである。
@@ -49,8 +49,8 @@
   1. フック(`--edit` に Git の作業ファイルを渡す)
   2. 通常ファイル(`--edit`)
   3. 標準入力
-  4. Web デモ(`web/src/lib.rs` の `lint_message(message, config)`。ブラウザーに貼った文字列で、 Git
-     の設定も環境変数もない)
+  4. Web デモ(`web/src/lib.rs` の `lint_message(message, config)`。ブラウザーに貼った文字列で、
+     Git の設定も環境変数もない)
 
 ## 3. フックが受け取る入力と最終コミットの差
 
@@ -70,8 +70,9 @@
 - `git merge` は `commit-msg` に `MERGE_MSG` のパスを渡す。`COMMIT_EDITMSG` ではない。
   出典: <https://github.com/git/git/blob/v2.54.0/builtin/merge.c#L974-L977>。
   `merge` の cleanup は `cleanup_message(&msg, cleanup_mode, 0)` で、同じ関数である(同 L980 付近)。
-- cherry-pick、revert、rebase のようにシーケンサーが作るコミットは、 エディターを開く場合(`VERIFY_MSG`)にだけ
-  `git commit` をフック有効で呼び、 それ以外は `git commit -n`(`--no-verify`)で作る。
+- cherry-pick、revert、rebase のようにシーケンサーが作るコミットは、
+  エディターを開く場合(`VERIFY_MSG`)にだけ `git commit` をフック有効で呼び、
+  それ以外は `git commit -n`(`--no-verify`)で作る。
   エディターを開かないときは `--cleanup=verbatim` を付ける場合もある。
   出典: <https://github.com/git/git/blob/v2.54.0/sequencer.c#L1122-L1181>
   (`if (!(flags & VERIFY_MSG)) strvec_push(&cmd.args, "-n");`、 `--cleanup=verbatim`、`--cleanup=strip`)。
@@ -93,8 +94,8 @@
    第 2 引数が `NULL` なので、**空白の整理だけを行い、コメント行は除去しない**。
 2. `-s` の `Signed-off-by` を追加する。
 3. エディターを使い、かつ `--status`(既定)のとき、コメント文字付きの案内文と status を追加する。
-   `cleanup=scissors` なら scissors 行、`strip` なら「Lines starting with '#' will be ignored」、 `whitespace`
-   なら「Lines starting with '#' will be kept」という案内が入る。
+   `cleanup=scissors` なら scissors 行、`strip` なら「Lines starting with '#' will be ignored」、
+   `whitespace` なら「Lines starting with '#' will be kept」という案内が入る。
 4. `--trailer` の値を `amend_file_with_trailers` で追加する
    (<https://github.com/git/git/blob/v2.54.0/builtin/commit.c#L1070-L1073>)。
    `commit-msg` を呼ぶ前なので、フックはトレーラー追加後の姿を見る。
@@ -107,8 +108,8 @@
 - `git commit -F m.txt --cleanup=verbatim`(本文は `feat: y␠␠`、空行、`# keep`。`GIT_EDITOR` は `:`)
   - 行末空白も `# keep` も入力のままだった。
 - `GIT_EDITOR=true git commit -m "feat: z" -e`(`GIT_EDITOR` は `true`)
-  - `feat: z` の後に `# Please enter the commit message ...`、`# On branch main`、 `# Changes to be committed:`
-    などが続いた。
+  - `feat: z` の後に `# Please enter the commit message ...`、`# On branch main`、
+    `# Changes to be committed:` などが続いた。
 - 上に `--cleanup=scissors -v` を追加(`GIT_EDITOR` は `true`)
   - `feat: s` の後に scissors 行、案内 2 行、status、`diff --git ...` 以降の差分が続いた。
 - `-e -v`(cleanup は既定の `strip`、`GIT_EDITOR` は `true`)
@@ -171,8 +172,8 @@ void cleanup_message(struct strbuf *msgbuf,
 
 - 上の 4(`-m` / `-F` の既定)と 5(`--cleanup=strip`)は、フックから見ると区別できない
   (ファイルの形が同じで、どちらも `GIT_EDITOR=:` で案内コメントもない)。
-  区別できる材料は、`commit.cleanup` などの設定を自分で読んだ場合の予測だけで、 コマンドラインの `--cleanup` と `-v`
-  は見えない。
+  区別できる材料は、`commit.cleanup` などの設定を自分で読んだ場合の予測だけで、
+  コマンドラインの `--cleanup` と `-v` は見えない。
 
 ### 3.5 フックから cleanup 方式を判別できるか
 
@@ -238,14 +239,14 @@ else if ((p = strstr(s, pattern.buf))) { ... len = p - s + 1 ...
 <https://github.com/git/git/blob/v2.54.0/environment.c#L444-L462>。
 
 - `core.commentChar` と `core.commentString` は互いの別名である。既定値は `#`。
-- 複数文字(例: `//`)は **Git 2.45.0 以降**。2.45.0 より前の Git は `commentString` を無視し、 1 つの ASCII
-  バイトより長い `commentChar` を拒否する(git-config の説明そのまま)。
+- 複数文字(例: `//`)は **Git 2.45.0 以降**。2.45.0 より前の Git は `commentString` を無視し、
+  1 つの ASCII バイトより長い `commentChar` を拒否する(git-config の説明そのまま)。
 - 空文字列は拒否され、値に LF を含められない(`environment.c`)。
 - コメント行の判定は「その文字列で**始まる行**」である。
   `strbuf_stripspace` の `starts_with(sb->buf + i, comment_prefix)`
   (<https://github.com/git/git/blob/v2.54.0/strbuf.c#L1085-L1113>)。
-  先頭に空白がある行はコメントにならない。文字列として前置一致するため、 コメント文字列が `#` のとき
-  `#foo`(空白なし)もコメント行になる。
+  先頭に空白がある行はコメントにならない。文字列として前置一致するため、
+  コメント文字列が `#` のとき `#foo`(空白なし)もコメント行になる。
 - コメント文字は `commit` と `tag` などの編集コマンドに適用される(git-config の説明)。
   `git stripspace -s` も `core.commentChar` を使う(<https://git-scm.com/docs/git-stripspace>)。
 - 設定の読み方: Git は設定を `local` と `global` などから重ねて読む。
@@ -282,8 +283,9 @@ else if ((p = strstr(s, pattern.buf))) { ... len = p - s + 1 ...
 - `git commit` は cleanup の後に、メッセージが空(空白と `Signed-off-by` 行だけ)なら中止する。
   `--allow-empty-message` で許可できる。
   出典: <https://git-scm.com/docs/git-commit>(`--allow-empty-message`)、
-  <https://github.com/git/git/blob/v2.54.0/sequencer.c#L1223-L1232>(`message_is_empty`、 コメント「contains only
-  whitespace and Signed-off-by lines」)、 <https://github.com/git/git/blob/v2.54.0/builtin/commit.c#L1904-L1910>。
+  <https://github.com/git/git/blob/v2.54.0/sequencer.c#L1223-L1232>(`message_is_empty`、
+  コメント「contains only whitespace and Signed-off-by lines」)、
+  <https://github.com/git/git/blob/v2.54.0/builtin/commit.c#L1904-L1910>。
 - `verbatim` のときは、長さが 0 でなければ空とみなさない(`message_is_empty` の
   `cleanup_mode == COMMIT_MSG_CLEANUP_NONE && sb->len`)。
 - 判定は `commit-msg` の**後**で行うため、フックは空のファイルや、コメントだけのファイルを受け取る。
@@ -313,8 +315,8 @@ else if ((p = strstr(s, pattern.buf))) { ... len = p - s + 1 ...
 - 影響(ソースからの推論): 現行の linter は不正な UTF-8 を入力エラー(終了コード 2)にする。
   `i18n.commitEncoding` が UTF-8 以外のリポジトリでは、フックのファイルがその
   エンコーディングのままになるため、`commit-msg-lint` がフックで常にエラーになりうる。
-  Git の仕様を優先するなら、`i18n.commitEncoding` を読んで変換する案と、 UTF-8
-  以外を明示的に未対応として案内する案がある。後者は現行仕様に近い。
+  Git の仕様を優先するなら、`i18n.commitEncoding` を読んで変換する案と、
+  UTF-8 以外を明示的に未対応として案内する案がある。後者は現行仕様に近い。
 - `i18n.commitEncoding` の既定値は `utf-8` (出典: <https://git-scm.com/docs/git-config>)。
 
 ## 7. 自動生成メッセージと trailers
@@ -341,8 +343,8 @@ else if ((p = strstr(s, pattern.buf))) { ... len = p - s + 1 ...
 
 ### 7.2 trailers
 
-- `git interpret-trailers` の trailer ブロックは、メッセージの末尾にあり、(i) 全行が trailer か、 (ii) Git が生成した
-  trailer か設定済みの trailer を 1 つ以上含み、かつ **25% 以上**が trailer の
+- `git interpret-trailers` の trailer ブロックは、メッセージの末尾にあり、(i) 全行が trailer か、
+  (ii) Git が生成した trailer か設定済みの trailer を 1 つ以上含み、かつ **25% 以上**が trailer の
   行のまとまりである。メッセージは入力の末尾か、`---`(後ろが空白か行末)の行より前の最後の 非空白行までである。
   出典: <https://git-scm.com/docs/git-interpret-trailers>(「A trailer block is a group of one or more lines that (i) is
   all trailers, or (ii) contains at least one Git-generated or user-configured trailer and consists of at least 25%
@@ -389,11 +391,11 @@ else if ((p = strstr(s, pattern.buf))) { ... len = p - s + 1 ...
 
 ### 8.2 commitlint 調査(`2026-11-09-commitlint-parser-design.md`)3.3 節と引き継ぎ事項
 
-- 「`commentChar` 指定時にシザー行以降を切り捨て、コメント行を除去する」は、 Git の `strip` + `scissors` を 1
-  つに束ねた処理であり、cleanup 方式に応じた分岐はない。
+- 「`commentChar` 指定時にシザー行以降を切り捨て、コメント行を除去する」は、
+  Git の `strip` + `scissors` を 1 つに束ねた処理であり、cleanup 方式に応じた分岐はない。
   Git では方式ごとに異なる(4.1 節)。
-- 「前処理(コメント文字、シザー行、改行コード)の仕様。`core.commentChar` に追従する点や、 シザー行の厳密な文字列は Git
-  互換性のために合わせるべき」は、**文字列の厳密性は確認**した。
+- 「前処理(コメント文字、シザー行、改行コード)の仕様。`core.commentChar` に追従する点や、
+  シザー行の厳密な文字列は Git 互換性のために合わせるべき」は、**文字列の厳密性は確認**した。
   「Git 互換性のために合わせるべき」かは、入力経路で変わる(9 章)。
 - 「`auto` は Git と同じ規則(本文に現れない候補文字を選ぶ)で解決し、複数文字のコメント文字列も扱う」
   (gitlint 調査 6 章)は、`auto` の部分を訂正する(8.1 節)。複数文字の部分は確認した。
@@ -444,11 +446,12 @@ else if ((p = strstr(s, pattern.buf))) { ... len = p - s + 1 ...
    相当とみなす近似は、`commit.cleanup=whitespace` や `--cleanup=scissors` の
    利用者で外れる。外れたとき、誤ってコメントを除去するのと、誤ってコメントを検査するのとで、
    どちらを許容するかを決める必要がある(README の警告・エラーの区別が使える可能性がある)。
-3. **scissors は `-v` / `commit.verbose` でも効く**。`GIT_EDITOR=:` の `-m` でも、 本文に scissors 行があり `-v`
-   が有効なら最終メッセージから消える(実測)。
+3. **scissors は `-v` / `commit.verbose` でも効く**。`GIT_EDITOR=:` の `-m` でも、
+   本文に scissors 行があり `-v` が有効なら最終メッセージから消える(実測)。
    scissors の切り捨てと、コメント行の除去は、別々のスイッチにするのが Git の構造に合う。
-4. **scissors 行の判定は厳密にする**。行頭、`<コメント文字列> ` の接頭辞、 固定の文字列、LF 終端。CRLF を LF
-   に正規化してから判定するなら、Git の挙動 (CRLF では一致しない)より緩くなる点を許容するか決める。
+4. **scissors 行の判定は厳密にする**。行頭、`<コメント文字列> ` の接頭辞、
+   固定の文字列、LF 終端。CRLF を LF に正規化してから判定するなら、Git の挙動
+   (CRLF では一致しない)より緩くなる点を許容するか決める。
 5. **コメント文字は設定から読む**。`core.commentString` と `core.commentChar` は設定順に読み、 後勝ちとする。
    2.45.0 未満では複数文字がない。`auto` は検出して警告し、確定できないと明示するのが誠実である。
    Web デモと標準入力には設定がないため、既定の `#` か、明示指定(設定ファイルの項目)になる。
@@ -459,10 +462,11 @@ else if ((p = strstr(s, pattern.buf))) { ... len = p - s + 1 ...
 8. **エンコーディング**: 不正な UTF-8 を入力エラーにする現行仕様は Git より厳しい。
    `i18n.commitEncoding` を使うリポジトリで、フックが常に終了コード 2 になる点を
    ドキュメントで明示するか、変換を検討する。
-9. **自動生成の件名**(`fixup!`、`amend!`、`squash!`、`Revert "`、`Merge `)は、 Conventional Commits の Header
-   形式と衝突する。除外の設計(ルール単位か、入力単位か)が必要になる。
-10. **trailer の定義**は Git と Conventional Commits で異なる。Git の trailer(`:` 区切り、 25% 規則、`---`
-    以降の除外、コメント行の無視)と、現行の Footer 判定の差を `TODO.md` の「Message compatibility」の評価項目で扱える。
+9. **自動生成の件名**(`fixup!`、`amend!`、`squash!`、`Revert "`、`Merge `)は、
+   Conventional Commits の Header 形式と衝突する。除外の設計(ルール単位か、入力単位か)が必要になる。
+10. **trailer の定義**は Git と Conventional Commits で異なる。Git の trailer(`:` 区切り、
+    25% 規則、`---` 以降の除外、コメント行の無視)と、現行の Footer 判定の差を `TODO.md` の「Message
+    compatibility」の評価項目で扱える。
 11. **空メッセージ**は Git が cleanup 後に判定して中止する。フックが先に空ファイルや
     コメントのみのファイルを受け取る点を、診断の文言で補う案がある。
 
