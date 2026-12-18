@@ -474,11 +474,11 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
     if let Some(recognition) = trailer::recognize(lines, &known_keys) {
         let first = recognition.first_content;
         let trailer_lines = &recognition.trailer_lines;
-        let headings = &recognition.headings;
-        for heading in headings {
-            let line = lines[heading.index];
-            let range = line.offset..line.offset + heading.key.len();
-            if !heading.valid_separator() {
+        let breaking_footers = &recognition.breaking_footers;
+        for breaking_footer in breaking_footers {
+            let line = lines[breaking_footer.index];
+            let range = line.offset..line.offset + breaking_footer.key.len();
+            if !breaking_footer.valid_separator() {
                 linter.report(
                     line.number,
                     "trailer-format",
@@ -487,8 +487,8 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
             }
             let wrong_style = match config.breaking_change_token_style {
                 BreakingChangeTokenStyle::Any => false,
-                BreakingChangeTokenStyle::SpaceOnly => heading.key == "BREAKING-CHANGE",
-                BreakingChangeTokenStyle::HyphenOnly => heading.key == "BREAKING CHANGE",
+                BreakingChangeTokenStyle::SpaceOnly => breaking_footer.key == "BREAKING-CHANGE",
+                BreakingChangeTokenStyle::HyphenOnly => breaking_footer.key == "BREAKING CHANGE",
             };
             if wrong_style {
                 linter.report_range(
@@ -498,8 +498,8 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                     range.clone(),
                 );
             }
-            if heading.value.chars().all(char::is_whitespace)
-                && (heading.index + 1..heading.end)
+            if breaking_footer.value.chars().all(char::is_whitespace)
+                && (breaking_footer.index + 1..breaking_footer.end)
                     .all(|i| lines[i].text().chars().all(char::is_whitespace))
             {
                 linter.report_range(
@@ -523,17 +523,24 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                 line.offset..line.offset,
             );
         }
-        if let Some(start) = recognition.first_trailer_line
-            && start > first
-            && !blank(start - 1)
-            && !recognition.footer_sequence_lines[start - 1]
-        {
-            linter.report_range(
-                lines[start].number,
-                "section-separator",
-                "body and footer must be separated by at least one blank line",
-                lines[start].offset..lines[start].offset,
-            );
+        if let Some(start) = recognition.first_trailer_line {
+            for i in start..lines.len() {
+                if matches!(
+                    trailer_lines[i],
+                    Some(TrailerLine::Start(_) | TrailerLine::CherryPick)
+                ) && i > first
+                    && !blank(i - 1)
+                    && trailer_lines[i - 1].is_none()
+                    && !recognition.footer_sequence_lines[i - 1]
+                {
+                    linter.report_range(
+                        lines[i].number,
+                        "section-separator",
+                        "body and footer must be separated by at least one blank line",
+                        lines[i].offset..lines[i].offset,
+                    );
+                }
+            }
         }
         for (index, line) in lines.iter().enumerate().skip(first) {
             let text = line.text();
@@ -584,7 +591,7 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                 header,
                 header_line,
                 header_offset,
-                !headings.is_empty(),
+                !breaking_footers.is_empty(),
             );
         }
     } else {

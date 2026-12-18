@@ -47,7 +47,7 @@ pub(super) enum TrailerLine<'a> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Heading<'a> {
+pub(super) struct BreakingFooter<'a> {
     pub index: usize,
     pub key: &'a str,
     pub separator: &'a str,
@@ -55,7 +55,7 @@ pub(super) struct Heading<'a> {
     pub end: usize,
 }
 
-impl Heading<'_> {
+impl BreakingFooter<'_> {
     pub fn valid_separator(&self) -> bool {
         valid_separator(self.separator, self.value)
     }
@@ -67,7 +67,7 @@ pub(super) struct Recognition<'a> {
     pub first_content: usize,
     pub first_trailer_line: Option<usize>,
     pub trailer_lines: Vec<Option<TrailerLine<'a>>>,
-    pub headings: Vec<Heading<'a>>,
+    pub breaking_footers: Vec<BreakingFooter<'a>>,
     pub breaking_lines: Vec<bool>,
     pub footer_sequence_lines: Vec<bool>,
 }
@@ -86,7 +86,7 @@ fn trailer_start(line: &str) -> Option<Trailer<'_>> {
     })
 }
 
-fn breaking_heading(line: &str, index: usize) -> Option<Heading<'_>> {
+fn breaking_footer(line: &str, index: usize) -> Option<BreakingFooter<'_>> {
     let key = ["BREAKING CHANGE", "BREAKING-CHANGE"]
         .into_iter()
         .find(|key| line.starts_with(key))?;
@@ -96,7 +96,7 @@ fn breaking_heading(line: &str, index: usize) -> Option<Heading<'_>> {
         return None;
     }
     let colon = rest.len() - delimiter.len();
-    Some(Heading {
+    Some(BreakingFooter {
         index,
         key: &line[..key.len()],
         separator: &rest[..=colon],
@@ -136,17 +136,17 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[&str]) -> Option<R
     } else {
         None
     };
-    let mut headings: Vec<Heading<'a>> = Vec::new();
+    let mut breaking_footers: Vec<BreakingFooter<'a>> = Vec::new();
     let mut breaking_lines = vec![false; lines.len()];
     let mut footer_sequence_lines = vec![false; lines.len()];
-    let mut active_heading: Option<usize> = None;
+    let mut active_breaking_footer: Option<usize> = None;
     let mut in_sequence = false;
     let mut in_general_value = false;
     if first > 1 {
         for i in first..end {
             let text = lines[i].text();
             if let Some(trailer_line) = &trailer_lines[i] {
-                active_heading = None;
+                active_breaking_footer = None;
                 match trailer_line {
                     TrailerLine::Start(_) => in_general_value = general_footer(text),
                     TrailerLine::CherryPick => in_general_value = false,
@@ -155,29 +155,29 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[&str]) -> Option<R
                 in_sequence = true;
                 continue;
             }
-            let heading = breaking_heading(text, i);
+            let breaking_footer = breaking_footer(text, i);
             let general = general_footer(text);
-            if let Some(heading) = heading
-                .filter(|_| active_heading.is_some() || in_sequence || i == first || blank(i - 1))
-            {
-                active_heading = Some(headings.len());
+            if let Some(breaking_footer) = breaking_footer.filter(|_| {
+                active_breaking_footer.is_some() || in_sequence || i == first || blank(i - 1)
+            }) {
+                active_breaking_footer = Some(breaking_footers.len());
                 in_general_value = false;
-                headings.push(heading);
+                breaking_footers.push(breaking_footer);
                 breaking_lines[i] = true;
                 footer_sequence_lines[i] = true;
                 in_sequence = true;
             } else if general
-                && (active_heading.is_some() || in_sequence || i == first || blank(i - 1))
+                && (active_breaking_footer.is_some() || in_sequence || i == first || blank(i - 1))
             {
-                active_heading = None;
+                active_breaking_footer = None;
                 in_general_value = true;
                 footer_sequence_lines[i] = true;
                 in_sequence = true;
-            } else if let Some(h) = active_heading {
+            } else if let Some(footer_index) = active_breaking_footer {
                 breaking_lines[i] = true;
                 footer_sequence_lines[i] = true;
-                headings[h].end = i + 1;
-            } else if in_general_value && !blank(i) {
+                breaking_footers[footer_index].end = i + 1;
+            } else if in_general_value {
                 footer_sequence_lines[i] = true;
             } else {
                 in_general_value = false;
@@ -189,7 +189,7 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[&str]) -> Option<R
         first_content: first,
         first_trailer_line,
         trailer_lines,
-        headings,
+        breaking_footers,
         breaking_lines,
         footer_sequence_lines,
     })
@@ -303,21 +303,21 @@ mod tests {
     }
 
     #[test]
-    fn retains_breaking_headings_and_does_not_classify_their_explanation_as_trailers() {
+    fn retains_breaking_footers_and_does_not_classify_their_explanation_as_trailers() {
         let input = "feat: change\n\nBREAKING CHANGE  : detail\nRefs: prose\n\nBREAKING CHANGE:\n";
         let lines = input_lines(input);
         let result = recognize(&lines, &[]).unwrap();
         assert_eq!(
-            result.headings,
+            result.breaking_footers,
             vec![
-                Heading {
+                BreakingFooter {
                     index: 2,
                     key: "BREAKING CHANGE",
                     separator: "  :",
                     value: " detail",
                     end: 3,
                 },
-                Heading {
+                BreakingFooter {
                     index: 5,
                     key: "BREAKING CHANGE",
                     separator: ":",

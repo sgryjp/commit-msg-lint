@@ -142,8 +142,9 @@ while requiring a known key to keep incidental `Note:` prose from becoming a foo
 The ordinary trailer pass considers the final paragraph before interpreting breaking-change footers;
 footer recognition does not change its input or recompute its result.
 In an accepted mixed paragraph, unconsumed lines can be body or breaking-change explanation text.
-Prose immediately before the first trailer causes a `section-separator` diagnostic on that trailer,
-but an adjacent recognized footer item does not.
+Unconsumed prose immediately before any recognized trailer start
+or cherry-pick line causes a `section-separator` diagnostic on that line, even if an earlier trailer was recognized.
+Adjacent recognized footer items, general footer values, and breaking-change explanations do not.
 In a rejected paragraph, lines may still be recognized by the separate breaking-change footer pass.
 Adding an anchor can therefore reclassify a mixed paragraph,
 changing body or footer width diagnostics and exposing separator, trailer format, value, or key diagnostics.
@@ -168,6 +169,10 @@ A footer sequence can start at the beginning of a post-header paragraph, not in 
 A general token made of ASCII letters, digits, underscores,
 or hyphens with `: ` or ` #` can start the sequence or delimit a subsequent entry; adjacent entries need no blank line.
 For example, `Refs #42` can precede a breaking-change footer.
+Once recognized, a general footer value continues without indentation, including across blank lines,
+until another valid general token, a recognizable breaking-change footer, or an ordinary trailer ownership boundary.
+This allows multiline values but can also interpret later prose as part of the value;
+the general footer pass does not change its width classification.
 A bare phrase, `BREAKING CHANGE #123`, or a case variant is not a breaking-change marker.
 A lowercase hyphenated variant with a valid general separator can still delimit an explanation.
 
