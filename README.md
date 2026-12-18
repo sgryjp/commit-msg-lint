@@ -33,12 +33,12 @@ Choose a setup based on your environment:
 ### pre-commit
 
 Add the hook to `.pre-commit-config.yaml`, using a release tag or commit containing `.pre-commit-hooks.yaml`.
-This example uses tag `0.0.3`:
+This example uses tag `0.1.0`:
 
 ```yaml
 repos:
   - repo: https://github.com/sgryjp/commit-msg-lint
-    rev: 0.0.3
+    rev: 0.1.0
     hooks:
       - id: commit-msg-lint
 ```
