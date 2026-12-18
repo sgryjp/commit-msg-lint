@@ -32,8 +32,7 @@ An optional free-form section that explains or supplements the header.
 _Avoid_: description, message
 
 **footer**:
-An optional structured section containing one or more trailers, placed after the header or body.
-Unconsumed prose remains part of the body.
+An optional structured section after the header or body that can contain trailers and breaking-change footers.
 _Avoid_: metadata
 
 **trailer**:
@@ -51,8 +50,12 @@ or permitted by a lint rule.
 **allowed trailer key**:
 A trailer key permitted by the team's key policy. It is not necessarily a known trailer key.
 
-**breaking-change heading**:
-The case-sensitive `BREAKING CHANGE` heading that introduces a free-form explanation of an incompatible change.
+**breaking-change marker**:
+A notation indicating an incompatible change: `!` in the header or a breaking-change footer.
+
+**breaking-change footer**:
+A Conventional Commits footer that marks an incompatible change and can carry a free-form explanation.
+It uses `BREAKING CHANGE` or `BREAKING-CHANGE` as its token.
 _Avoid_: breaking-change trailer
 
 **Conventional Commits footer**:
