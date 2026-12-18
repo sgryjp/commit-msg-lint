@@ -67,7 +67,7 @@ The parser applies these constraints:
   The first `)` closes it.
   The scope can contain Unicode and other non-whitespace characters.
 - An optional `!` follows the type or closing `)`.
-  The parser does not otherwise check its meaning or require a `BREAKING CHANGE` trailer.
+  The optional marker-style rule can constrain its use with a breaking-change footer.
 - The separator is exactly a colon followed by one ASCII space.
   The subject may be empty, but it cannot start with another ASCII space.
   Other characters, including non-ASCII whitespace, are not rejected by the header parser itself.
@@ -99,6 +99,10 @@ When body content follows, exactly one blank line must separate it from the head
 missing separators report `section-separator` on the first body line,
 while excess blank lines report it on the first excess blank line.
 A footer can follow the header directly after one or more blank lines, or follow the body after at least one blank line.
+Adjacent recognized footer items need no blank line between them.
+If content immediately follows the header,
+`section-separator` reports it and breaking-change footer recognition and the marker combination check are skipped.
+An unparseable header also suppresses the combination check, but not footer-local checks after a blank line.
 Trailing blank lines do not affect recognition of the final content paragraph.
 
 > [!NOTE]
@@ -112,6 +116,8 @@ Only the last nonblank paragraph after the header is considered for ordinary tra
 A trailer start is unindented, with ASCII alphanumeric key segments joined by single hyphens, optional spaces or tabs,
 and a colon.
 Its first value may be empty.
+The exact key `BREAKING-CHANGE`, ignoring ASCII case, is reserved and is not an ordinary trailer start or anchor.
+It is not subject to ordinary trailer key or value rules.
 Immediately following lines beginning with a space, tab or carriage return (Git's `isspace`) continue that trailer.
 Other lines are unconsumed prose; scanning resumes after them.
 The form `Refs #123` is not an ordinary trailer;
@@ -133,10 +139,13 @@ See [Trailer settings](configuration.md#trailer-settings) for policy configurati
 
 This intentionally recognizes an all-trailer paragraph with unfamiliar keys,
 while requiring a known key to keep incidental `Note:` prose from becoming a footer.
-In an accepted mixed paragraph, unconsumed lines remain part of the body
-and only trailer lines receive footer width checks.
-Prose immediately before the first trailer causes a `section-separator` diagnostic on that trailer.
-In a rejected paragraph all lines remain part of the body.
+The ordinary trailer pass considers the final paragraph before interpreting breaking-change footers;
+footer recognition does not change its input or recompute its result.
+In an accepted mixed paragraph, unconsumed lines can be body or breaking-change explanation text.
+Unconsumed prose immediately before any recognized trailer start
+or cherry-pick line causes a `section-separator` diagnostic on that line, even if an earlier trailer was recognized.
+Adjacent recognized footer items, general footer values, and breaking-change explanations do not.
+In a rejected paragraph, lines may still be recognized by the separate breaking-change footer pass.
 Adding an anchor can therefore reclassify a mixed paragraph,
 changing body or footer width diagnostics and exposing separator, trailer format, value, or key diagnostics.
 Disabling a policy rule does not remove its configured anchors or reverse that classification.
@@ -152,15 +161,39 @@ Missing keys are reported at the beginning of the first logical header line,
 retaining original input positions when filtering is applied.
 Ignored messages bypass these checks.
 
-An unindented, case-sensitive `BREAKING CHANGE` followed by a colon marker at the beginning of a post-header paragraph
-is a breaking-change heading, distinct from ordinary trailers.
-A bare `BREAKING CHANGE` phrase, `BREAKING CHANGE #123` and `BREAKING CHANGELOG:` remain body text.
-The valid separator is a colon followed by one ASCII space;
-recognizable departures such as `BREAKING CHANGE:x` report `trailer-format`.
-Its explanation can contain unindented lines and internal blank lines; the heading and explanation lines use body width.
-The explanation ends before a blank-separated final paragraph independently recognized as a trailer block.
-Thus `Refs: value` in the same paragraph remains explanation.
-`BREAKING-CHANGE` is instead an ordinary trailer, with ordinary continuation behavior.
+### Breaking-change footers
+
+Both unindented, exact uppercase tokens `BREAKING CHANGE` and `BREAKING-CHANGE` followed by a colon are recognized
+as breaking-change footers, distinct from ordinary trailers.
+A footer sequence can start at the beginning of a post-header paragraph, not in the middle of prose.
+A general token made of ASCII letters, digits, underscores,
+or hyphens with `: ` or ` #` can start the sequence or delimit a subsequent entry; adjacent entries need no blank line.
+For example, `Refs #42` can precede a breaking-change footer.
+Once recognized, a general footer value continues without indentation, including across blank lines,
+until another valid general token, a recognizable breaking-change footer, or an ordinary trailer ownership boundary.
+This allows multiline values but can also interpret later prose as part of the value;
+the general footer pass does not change its width classification.
+A bare phrase, `BREAKING CHANGE #123`, or a case variant is not a breaking-change marker.
+A lowercase hyphenated variant with a valid general separator can still delimit an explanation.
+
+Spaces or tabs immediately before the colon are accepted for recognition only.
+A valid separator has no whitespace before the colon and, if text follows on that line,
+at least one ASCII space after it.
+A colon at the end of the line is also valid, and multiple ASCII spaces before text are allowed.
+Thus `BREAKING CHANGE:detail`, `BREAKING-CHANGE : detail`,
+and a tab immediately after the colon before text are recognizable but report `trailer-format`.
+Independent whitespace and control rules still apply.
+
+The explanation begins after the colon and may continue without indentation, including across blank lines.
+It ends at the next valid general footer token and separator, another recognizable breaking-change footer
+(including one with a malformed separator),
+the first line owned by ordinary trailer recognition, a recognized cherry-pick line, or the end of content.
+An invalid general separator such as `Refs:value` ends the explanation only when the ordinary trailer pass claims it.
+The explanation is not rewound to the start of that paragraph.
+A recognized footer counts as a marker even if its separator or explanation is invalid.
+The marker, token, and explanation rules are independent; see the [Lint rules reference](lint-rules.md#built-in-rules).
+Acceptance by this linter does not guarantee that a downstream release
+or changelog tool interprets a message the same way.
 
 ## Git and Conventional Commits compatibility
 
@@ -197,8 +230,9 @@ Likewise, `Refs #123` is not an ordinary Git trailer by default; its non-recogni
 token whose value is separated by either `: ` or ` #`.
 Thus `Refs #123` (and forms such as `Key #value`) can be Conventional Commits footers even
 though Git does not recognize them as trailers with its default separator.
-This linter does not treat the ` #` form as an ordinary trailer: when those lines are unconsumed,
-they remain part of the body and are linted as such rather than rejected or prohibited.
+This linter does not treat the ` #` form as an ordinary trailer.
+A general footer token can establish a boundary for breaking-change footer recognition,
+but does not by itself change width classification or receive footer diagnostics.
 
 By contrast, `Refs: #123` uses a colon and can be recognized as an ordinary trailer
 when its paragraph meets the linter's recognition heuristic.
@@ -229,12 +263,13 @@ By default, header width above 50 columns is a warning and above 72 is an error;
 body and footer lines above 72 columns are errors.
 A width equal to a limit is allowed.
 Each width rule reports at most one diagnostic per line, using the severity of the highest exceeded threshold.
-Footer width applies to recognized ordinary trailer lines;
-body width applies to unconsumed prose and breaking-change headings and explanations.
+Footer width applies to recognized ordinary trailer lines and breaking-change footer tokens and explanations;
+body width applies to unconsumed prose.
+Ordinary trailer ownership takes precedence.
 See the [Lint rules reference](lint-rules.md) for threshold overrides and the other rule defaults.
 
 Diagnostics are sorted by line number and then rule ID.
-By default, enabled non-width rules report errors,
-except that configured `trailer-key-enum` and `trailer-key-case` report warnings.
+By default, enabled non-width rules report errors, except that breaking-change marker and token style,
+and configured `trailer-key-enum` and `trailer-key-case`, report warnings.
 Warnings do not fail the CLI unless `--strict` is used; errors fail it regardless.
 See the [Lint rules reference](lint-rules.md#rule-settings) for enabling, disabling, and changing the severity of rules.

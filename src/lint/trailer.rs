@@ -47,16 +47,15 @@ pub(super) enum TrailerLine<'a> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Heading<'a> {
+pub(super) struct BreakingFooter<'a> {
     pub index: usize,
-    // Retained for breaking-change rules; current rules validate only the delimiter.
-    #[allow(dead_code)]
     pub key: &'a str,
     pub separator: &'a str,
     pub value: &'a str,
+    pub end: usize,
 }
 
-impl Heading<'_> {
+impl BreakingFooter<'_> {
     pub fn valid_separator(&self) -> bool {
         valid_separator(self.separator, self.value)
     }
@@ -68,13 +67,15 @@ pub(super) struct Recognition<'a> {
     pub first_content: usize,
     pub first_trailer_line: Option<usize>,
     pub trailer_lines: Vec<Option<TrailerLine<'a>>>,
-    pub headings: Vec<Heading<'a>>,
+    pub breaking_footers: Vec<BreakingFooter<'a>>,
+    pub breaking_lines: Vec<bool>,
+    pub footer_sequence_lines: Vec<bool>,
 }
 
 fn trailer_start(line: &str) -> Option<Trailer<'_>> {
     let colon = line.find(':')?;
     let key = line[..colon].trim_end_matches([' ', '\t']);
-    if !valid_trailer_key(key) {
+    if !valid_trailer_key(key) || key.eq_ignore_ascii_case("BREAKING-CHANGE") {
         return None;
     }
     Some(Trailer {
@@ -85,20 +86,31 @@ fn trailer_start(line: &str) -> Option<Trailer<'_>> {
     })
 }
 
-fn breaking_heading(line: &str, index: usize) -> Option<Heading<'_>> {
-    const KEY: &str = "BREAKING CHANGE";
-    let rest = line.strip_prefix(KEY)?;
+fn breaking_footer(line: &str, index: usize) -> Option<BreakingFooter<'_>> {
+    let key = ["BREAKING CHANGE", "BREAKING-CHANGE"]
+        .into_iter()
+        .find(|key| line.starts_with(key))?;
+    let rest = line.strip_prefix(key)?;
     let delimiter = rest.trim_start_matches([' ', '\t']);
     if !delimiter.starts_with(':') {
         return None;
     }
     let colon = rest.len() - delimiter.len();
-    Some(Heading {
+    Some(BreakingFooter {
         index,
-        key: &line[..KEY.len()],
+        key: &line[..key.len()],
         separator: &rest[..=colon],
         value: &rest[colon + 1..],
+        end: index + 1,
     })
+}
+
+fn general_footer(line: &str) -> bool {
+    let len = line
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
+        .count();
+    len > 0 && (line[len..].starts_with(": ") || line[len..].starts_with(" #"))
 }
 
 fn is_known_key(key: &str, additional: &[&str]) -> bool {
@@ -118,22 +130,68 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[&str]) -> Option<R
     let first = (1..lines.len()).find(|&i| !blank(i))?;
     let end = (first..lines.len()).rfind(|&i| !blank(i))? + 1;
     let start = (first..end).rfind(|&i| blank(i)).map_or(first, |i| i + 1);
-    let headings: Vec<_> = (first..end)
-        .filter(|&i| first > 1 && (i == first || blank(i - 1)))
-        .filter_map(|i| breaking_heading(lines[i].text(), i))
-        .collect();
     let mut trailer_lines: Vec<Option<TrailerLine<'a>>> = (0..lines.len()).map(|_| None).collect();
-    let first_trailer_line = if first > 1 && !headings.iter().any(|heading| heading.index == start)
-    {
+    let first_trailer_line = if first > 1 {
         classify_block(lines, start..end, known_keys, &mut trailer_lines)
     } else {
         None
     };
+    let mut breaking_footers: Vec<BreakingFooter<'a>> = Vec::new();
+    let mut breaking_lines = vec![false; lines.len()];
+    let mut footer_sequence_lines = vec![false; lines.len()];
+    let mut active_breaking_footer: Option<usize> = None;
+    let mut in_sequence = false;
+    let mut in_general_value = false;
+    if first > 1 {
+        for i in first..end {
+            let text = lines[i].text();
+            if let Some(trailer_line) = &trailer_lines[i] {
+                active_breaking_footer = None;
+                match trailer_line {
+                    TrailerLine::Start(_) => in_general_value = general_footer(text),
+                    TrailerLine::CherryPick => in_general_value = false,
+                    TrailerLine::Continuation => {}
+                }
+                in_sequence = true;
+                continue;
+            }
+            let breaking_footer = breaking_footer(text, i);
+            let general = general_footer(text);
+            if let Some(breaking_footer) = breaking_footer.filter(|_| {
+                active_breaking_footer.is_some() || in_sequence || i == first || blank(i - 1)
+            }) {
+                active_breaking_footer = Some(breaking_footers.len());
+                in_general_value = false;
+                breaking_footers.push(breaking_footer);
+                breaking_lines[i] = true;
+                footer_sequence_lines[i] = true;
+                in_sequence = true;
+            } else if general
+                && (active_breaking_footer.is_some() || in_sequence || i == first || blank(i - 1))
+            {
+                active_breaking_footer = None;
+                in_general_value = true;
+                footer_sequence_lines[i] = true;
+                in_sequence = true;
+            } else if let Some(footer_index) = active_breaking_footer {
+                breaking_lines[i] = true;
+                footer_sequence_lines[i] = true;
+                breaking_footers[footer_index].end = i + 1;
+            } else if in_general_value {
+                footer_sequence_lines[i] = true;
+            } else {
+                in_general_value = false;
+                in_sequence = false;
+            }
+        }
+    }
     Some(Recognition {
         first_content: first,
         first_trailer_line,
         trailer_lines,
-        headings,
+        breaking_footers,
+        breaking_lines,
+        footer_sequence_lines,
     })
 }
 
@@ -245,24 +303,26 @@ mod tests {
     }
 
     #[test]
-    fn retains_breaking_headings_and_does_not_classify_their_explanation_as_trailers() {
+    fn retains_breaking_footers_and_does_not_classify_their_explanation_as_trailers() {
         let input = "feat: change\n\nBREAKING CHANGE  : detail\nRefs: prose\n\nBREAKING CHANGE:\n";
         let lines = input_lines(input);
         let result = recognize(&lines, &[]).unwrap();
         assert_eq!(
-            result.headings,
+            result.breaking_footers,
             vec![
-                Heading {
+                BreakingFooter {
                     index: 2,
                     key: "BREAKING CHANGE",
                     separator: "  :",
-                    value: " detail"
+                    value: " detail",
+                    end: 3,
                 },
-                Heading {
+                BreakingFooter {
                     index: 5,
                     key: "BREAKING CHANGE",
                     separator: ":",
-                    value: ""
+                    value: "",
+                    end: 6,
                 },
             ]
         );

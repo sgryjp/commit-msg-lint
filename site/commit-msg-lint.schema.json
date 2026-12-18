@@ -255,7 +255,14 @@
     },
     "trailer-key": {
       "not": {
-        "pattern": "[^A-Za-z0-9-]"
+        "anyOf": [
+          {
+            "pattern": "[^A-Za-z0-9-]"
+          },
+          {
+            "pattern": "^[Bb][Rr][Ee][Aa][Kk][Ii][Nn][Gg]-[Cc][Hh][Aa][Nn][Gg][Ee]$"
+          }
+        ]
       },
       "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
       "type": "string"
@@ -388,6 +395,91 @@
               },
               "minItems": 1,
               "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "breaking-change-empty-explanation": {
+          "additionalProperties": false,
+          "description": "Checks that each breaking-change footer has an explanation.",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "severity": {
+              "default": "error",
+              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "breaking-change-marker-style": {
+          "additionalProperties": false,
+          "description": "Checks the combination of breaking-change markers.",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "policy": {
+              "default": "any",
+              "description": "Required combination of breaking-change markers.",
+              "enum": [
+                "any",
+                "require-bang",
+                "require-footer",
+                "require-both",
+                "footer-only"
+              ],
+              "type": "string"
+            },
+            "severity": {
+              "default": "warning",
+              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "breaking-change-token-style": {
+          "additionalProperties": false,
+          "description": "Checks the spelling of breaking-change footer tokens.",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "severity": {
+              "default": "warning",
+              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            },
+            "style": {
+              "default": "any",
+              "description": "Permitted breaking-change footer token spelling.",
+              "enum": [
+                "any",
+                "space-only",
+                "hyphen-only"
+              ],
+              "type": "string"
             }
           },
           "type": "object"
@@ -657,7 +749,7 @@
         },
         "trailer-format": {
           "additionalProperties": false,
-          "description": "Checks separators on recognized Trailer starts and breaking-change headings.",
+          "description": "Checks separators on recognized Trailer starts and breaking-change footers (BREAKING CHANGE and BREAKING-CHANGE).",
           "properties": {
             "enabled": {
               "default": true,
@@ -789,11 +881,7 @@
           "default": [],
           "description": "Additional case-insensitive keys anchoring mixed Trailer blocks.",
           "items": {
-            "not": {
-              "pattern": "[^A-Za-z0-9-]"
-            },
-            "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
-            "type": "string"
+            "$ref": "#/definitions/trailer-key"
           },
           "type": "array"
         },

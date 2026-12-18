@@ -3,7 +3,7 @@
 use serde_json::{Map, json};
 
 use crate::config::{
-    Config, RULE_METADATA, RuleKind, TRAILER_POLICY_METADATA, trailer_policy_metadata,
+    Config, RULE_METADATA, RuleKind, TRAILER_POLICY_METADATA, default_rule_severity,
 };
 
 /// Returns a deterministic, pretty-printed Draft-07 configuration schema.
@@ -20,10 +20,7 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
         }
         properties.insert("enabled".into(), enabled);
         if metadata.kind.supports_severity() {
-            let default_severity = trailer_policy_metadata(metadata.id)
-                .map_or(crate::config::Severity::Error, |policy| {
-                    policy.default_severity
-                });
+            let default_severity = default_rule_severity(metadata.id);
             properties.insert(
                 "severity".into(),
                 json!({
@@ -42,6 +39,21 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
                     "description": "Replaces default thresholds. Limits must increase strictly; severity must stay the same or increase from warning to error."
                 }),
             );
+        }
+        match metadata.id {
+            "breaking-change-marker-style" => {
+                properties.insert("policy".into(), json!({
+                    "type": "string", "enum": ["any", "require-bang", "require-footer", "require-both", "footer-only"],
+                    "default": "any", "description": "Required combination of breaking-change markers."
+                }));
+            }
+            "breaking-change-token-style" => {
+                properties.insert("style".into(), json!({
+                    "type": "string", "enum": ["any", "space-only", "hyphen-only"],
+                    "default": "any", "description": "Permitted breaking-change footer token spelling."
+                }));
+            }
+            _ => {}
         }
         let mut rule = json!({
             "type": "object", "description": metadata.description,
@@ -119,10 +131,7 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
                 "properties": {
                     "additional-known-keys": {
                         "type": "array", "default": [],
-                        "items": {
-                            "type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
-                            "not": {"pattern": "[^A-Za-z0-9-]"}
-                        },
+                        "items": {"$ref": "#/definitions/trailer-key"},
                         "description": "Additional case-insensitive keys anchoring mixed Trailer blocks."
                     },
                     "allowed-keys": {
@@ -147,7 +156,10 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
         "definitions": {
             "trailer-key": {
                 "type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
-                "not": {"pattern": "[^A-Za-z0-9-]"}
+                "not": {"anyOf": [
+                    {"pattern": "[^A-Za-z0-9-]"},
+                    {"pattern": "^[Bb][Rr][Ee][Aa][Kk][Ii][Nn][Gg]-[Cc][Hh][Aa][Nn][Gg][Ee]$"}
+                ]}
             },
             "threshold": {
                 "type": "object", "additionalProperties": false,

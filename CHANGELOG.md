@@ -11,9 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add the `trailer-empty-value` rule, reporting recognized trailers that have no value.
 - Add trailer key allow-list, required-key, and case rules, with configured policy keys anchoring mixed trailer blocks.
+- Add independent breaking-change marker, footer token, and explanation rules.
 
 ### Changed
 
+- Recognize both breaking-change footer spellings and multiline explanations alike, using footer width limits.
+  The reserved `BREAKING-CHANGE` key is no longer accepted in trailer key settings.
 - Run rumdl on changed Markdown files and format changed Web JavaScript files with Biome.
 - Recognize trailer blocks in the last content paragraph, with configurable known keys.
   A `(cherry picked from commit ` line anchors recognition without being treated as a trailer.

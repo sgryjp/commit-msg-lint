@@ -1,5 +1,8 @@
 use commit_msg_lint::{
-    config::{CONFIG_SCHEMA_URL, Config, RULES},
+    config::{
+        BreakingChangeMarkerPolicy, BreakingChangeTokenStyle, CONFIG_SCHEMA_URL, Config, RULES,
+        Severity,
+    },
     schema::config_schema_json,
 };
 use serde_json::{Value, json};
@@ -17,6 +20,151 @@ fn check(validator: &jsonschema::Validator, value: &Value, expected: bool) {
         "schema: {value}: {:?}",
         validator.iter_errors(value).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn breaking_change_marker_policy_is_shared_by_parser_and_schema() {
+    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    for (policy, expected) in [
+        ("any", BreakingChangeMarkerPolicy::Any),
+        ("require-bang", BreakingChangeMarkerPolicy::RequireBang),
+        ("require-footer", BreakingChangeMarkerPolicy::RequireFooter),
+        ("require-both", BreakingChangeMarkerPolicy::RequireBoth),
+        ("footer-only", BreakingChangeMarkerPolicy::FooterOnly),
+    ] {
+        let value = json!({"version": 1, "rules": {
+            "breaking-change-marker-style": {"policy": policy}
+        }});
+        check(&validator, &value, true);
+        assert_eq!(
+            Config::parse(&value.to_string())
+                .unwrap()
+                .breaking_change_marker_policy,
+            expected
+        );
+    }
+}
+
+#[test]
+fn breaking_change_settings_defaults_overrides_and_validation_match_schema() {
+    let schema = schema();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    let defaults = Config::default();
+    assert_eq!(
+        defaults.breaking_change_marker_policy,
+        BreakingChangeMarkerPolicy::Any
+    );
+    assert_eq!(
+        defaults.breaking_change_token_style,
+        BreakingChangeTokenStyle::Any
+    );
+    let printed: Value = serde_json::from_str(&Config::default_json().unwrap()).unwrap();
+    check(&validator, &printed, true);
+    for (id, severity) in [
+        ("breaking-change-marker-style", "warning"),
+        ("breaking-change-token-style", "warning"),
+        ("breaking-change-empty-explanation", "error"),
+    ] {
+        assert!(defaults.rules[id].enabled);
+        assert_eq!(printed["rules"][id]["enabled"], true);
+        assert_eq!(printed["rules"][id]["severity"], severity);
+        assert_eq!(
+            schema["properties"]["rules"]["properties"][id]["properties"]["severity"]["default"],
+            severity
+        );
+    }
+    assert_eq!(
+        printed["rules"]["breaking-change-marker-style"]["policy"],
+        "any"
+    );
+    assert_eq!(
+        printed["rules"]["breaking-change-token-style"]["style"],
+        "any"
+    );
+    let value = json!({"version": 1, "rules": {
+        "breaking-change-marker-style": {"enabled": false, "severity": "error", "policy": "require-both"},
+        "breaking-change-token-style": {"enabled": false, "severity": "error", "style": "hyphen-only"},
+        "breaking-change-empty-explanation": {"enabled": false, "severity": "warning"}
+    }});
+    check(&validator, &value, true);
+    let config = Config::parse(&value.to_string()).unwrap();
+    assert_eq!(
+        config.breaking_change_marker_policy,
+        BreakingChangeMarkerPolicy::RequireBoth
+    );
+    assert_eq!(
+        config.breaking_change_token_style,
+        BreakingChangeTokenStyle::HyphenOnly
+    );
+    assert_eq!(
+        config.rules["breaking-change-marker-style"].severity,
+        Severity::Error
+    );
+    assert_eq!(
+        config.rules["breaking-change-token-style"].severity,
+        Severity::Error
+    );
+    assert_eq!(
+        config.rules["breaking-change-empty-explanation"].severity,
+        Severity::Warning
+    );
+    for (style, expected) in [
+        ("any", BreakingChangeTokenStyle::Any),
+        ("space-only", BreakingChangeTokenStyle::SpaceOnly),
+        ("hyphen-only", BreakingChangeTokenStyle::HyphenOnly),
+    ] {
+        let value =
+            json!({"version": 1, "rules": {"breaking-change-token-style": {"style": style}}});
+        check(&validator, &value, true);
+        assert_eq!(
+            Config::parse(&value.to_string())
+                .unwrap()
+                .breaking_change_token_style,
+            expected
+        );
+    }
+    for (id, property, invalid) in [
+        (
+            "breaking-change-marker-style",
+            "policy",
+            json!("require-bangs"),
+        ),
+        ("breaking-change-marker-style", "policy", json!(null)),
+        ("breaking-change-marker-style", "style", json!("any")),
+        ("breaking-change-token-style", "style", json!("space")),
+        ("breaking-change-token-style", "style", json!(null)),
+        ("breaking-change-token-style", "policy", json!("any")),
+        ("breaking-change-empty-explanation", "policy", json!("any")),
+        ("breaking-change-empty-explanation", "style", json!("any")),
+    ] {
+        check(
+            &validator,
+            &json!({"version": 1, "rules": {id: {"enabled": false, property: invalid}}}),
+            false,
+        );
+    }
+}
+
+#[test]
+fn reserved_trailer_key_is_rejected_for_all_arrays_even_when_rules_are_disabled() {
+    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    for setting in ["additional-known-keys", "allowed-keys", "required-keys"] {
+        for key in ["BREAKING-CHANGE", "breaking-change", "BrEaKiNg-ChAnGe"] {
+            let value = json!({"version": 1, "trailer": {setting: [key]}, "rules": {
+                "trailer-key-enum": {"enabled": false}, "trailer-key-required": {"enabled": false}
+            }});
+            check(&validator, &value, false);
+            let error = Config::parse(&value.to_string()).unwrap_err();
+            assert!(error.contains(setting), "{error}");
+        }
+        for key in ["BREAKING-CHANGES", "Not-BREAKING-CHANGE"] {
+            check(
+                &validator,
+                &json!({"version": 1, "trailer": {setting: [key]}}),
+                true,
+            );
+        }
+    }
 }
 
 #[test]

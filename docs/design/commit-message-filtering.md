@@ -69,8 +69,10 @@ exactly one blank line is required between it and the header.
 A recognized footer can follow the header or body after at least one blank line.
 Only the last nonblank paragraph after the header is considered for ordinary trailer recognition;
 unconsumed prose remains part of the body,
-and a missing separator before the first recognized trailer line is diagnosed.
-Breaking-change headings and their explanations use body width, while recognized trailer lines use footer width.
+and a missing separator before an independently recognized trailer after body prose is diagnosed.
+Breaking-change footers are recognized separately after ordinary trailers.
+Their token and explanation lines use footer width, as do recognized ordinary trailer lines.
+Adjacent items in a footer section do not require a blank line.
 
 > [!NOTE]
 > Due to a current implementation limitation,
