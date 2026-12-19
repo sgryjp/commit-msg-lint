@@ -14,23 +14,35 @@ config.value = defaults;
 config.disabled = false;
 resetConfig.disabled = false;
 
+const solarizedPalette = {
+  base03: '#002b36',
+  base01: '#586e75',
+  base1: '#93a1a1',
+  base2: '#eee8d5',
+  base3: '#fdf6e3',
+  blue: '#268bd2',
+};
+
 const solarizedLight = EditorView.theme({
-  '&': { backgroundColor: '#fdf6e3', color: '#586e75' },
-  '&.cm-focused': { outlineColor: '#268bd2' },
-  '.cm-content': { caretColor: '#586e75' },
+  '&': {
+    backgroundColor: solarizedPalette.base3,
+    color: solarizedPalette.base01,
+  },
+  '&.cm-focused': { outlineColor: solarizedPalette.blue },
+  '.cm-content': { caretColor: solarizedPalette.base01 },
   '.cm-content::selection, .cm-content ::selection': {
-    backgroundColor: '#93a1a1',
-    color: '#002b36',
+    backgroundColor: solarizedPalette.base1,
+    color: solarizedPalette.base03,
   },
   '.cm-gutters, .cm-panels, .cm-tooltip': {
-    backgroundColor: '#eee8d5',
-    borderColor: '#93a1a1',
-    color: '#586e75',
+    backgroundColor: solarizedPalette.base2,
+    borderColor: solarizedPalette.base1,
+    color: solarizedPalette.base01,
   },
   '.cm-panel.cm-panel-lint ul [aria-selected], .cm-panel.cm-panel-lint ul:focus [aria-selected]':
     {
-      backgroundColor: '#93a1a1',
-      color: '#002b36',
+      backgroundColor: solarizedPalette.base1,
+      color: solarizedPalette.base03,
     },
 });
 
