@@ -27,6 +27,11 @@ const solarizedLight = EditorView.theme({
     borderColor: '#93a1a1',
     color: '#586e75',
   },
+  '.cm-panel.cm-panel-lint ul [aria-selected], .cm-panel.cm-panel-lint ul:focus [aria-selected]':
+    {
+      backgroundColor: '#93a1a1',
+      color: '#002b36',
+    },
 });
 
 let scheduled = false;
