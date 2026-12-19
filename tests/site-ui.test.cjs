@@ -19,7 +19,7 @@ function element() {
 }
 
 async function setup() {
-  const elements = Object.fromEntries(['message', 'config', 'reset-config', 'result'].map(k => [k, element()]));
+  const elements = Object.fromEntries(['message', 'config', 'reset-config', 'result', 'config-diagnostic'].map(k => [k, element()]));
   let editor;
   class EditorView {
     constructor({ state }) { this.state = state; editor = this; }
@@ -36,8 +36,8 @@ async function setup() {
   const calls = [];
   const lint = (message, config) => {
     calls.push([message, config]);
-    if (config === 'invalid') throw Error('invalid configuration');
-    return JSON.stringify(config === 'custom' ? [{line: 1, severity: 'warning', rule: 'example', message: 'problem', from: 0, to: 1}] : []);
+    if (config === 'invalid') return JSON.stringify({ diagnostics: [], configDiagnostic: { message: 'invalid configuration' } });
+    return JSON.stringify({ diagnostics: config === 'custom' ? [{line: 1, severity: 'warning', rule: 'example', message: 'problem', from: 0, to: 1}] : [], configDiagnostic: null });
   };
   await vm.runInNewContext(`(async () => { ${source} })()`, {
     document: { getElementById: id => elements[id], createElement: element },
@@ -68,7 +68,8 @@ test('configuration edits update diagnostics, errors clear marks, and reset pres
   assert.match(elements.result.children[0].children[0].textContent, /warning\[example\]/);
   assert.equal(editor.effect.length, 1);
   config.value = 'invalid'; config.dispatch('input');
-  assert.match(elements.result.children[0].textContent, /invalid configuration/);
+  assert.match(elements['config-diagnostic'].textContent, /invalid configuration/);
+  assert.equal(elements.result.children.length, 0);
   assert.equal(editor.effect.length, 0);
   elements['reset-config'].dispatch('click');
   assert.equal(config.value, 'defaults');

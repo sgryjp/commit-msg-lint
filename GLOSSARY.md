@@ -74,6 +74,10 @@ A rule that determines whether a commit message complies with the conventions an
 diagnostic with a severity when it does not.
 _Avoid_: check, validator
 
+**configuration diagnostic**:
+A report about a problem in the configuration, rather than in the commit message. It may come
+from the configuration parser or from checking the configuration against its schema.
+
 **ignored message**:
 A commit message excluded from all lint rules. An ignored message may be generated or written
 manually.

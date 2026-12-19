@@ -205,6 +205,336 @@ test('marks an excess empty separator line and navigates to its point', async ({
   ).toBe(true);
 });
 
+test('keyboard navigation selects the invalid configuration value after Unicode', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await config.fill('// 日本😀\n{\n  "version": 2,\n}');
+  const diagnostic = page.locator('#config-diagnostic');
+  await expect(diagnostic).toContainText('version must be 1');
+  const location = diagnostic.getByRole('button', {
+    name: /line 3, column 14/i,
+  });
+  await config.press('Tab');
+  await expect(location).toBeFocused();
+  await location.press('Enter');
+  await expect(config).toBeFocused();
+  expect(
+    await config.evaluate((el) =>
+      el.value.slice(el.selectionStart, el.selectionEnd),
+    ),
+  ).toBe('2');
+});
+
+for (const position of ['top', 'bottom']) {
+  test(`configuration jump scrolls the selected value into view near the ${position}`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.addStyleTag({ content: '#config { line-height: 20px; }' });
+    const config = page.getByRole('textbox', {
+      name: 'Configuration (JSONC, optional)',
+    });
+    const comments = '// comment\n'.repeat(100);
+    await config.fill(
+      position === 'top'
+        ? `{"version":2}\n${comments}`
+        : `${comments}{"version":2}`,
+    );
+    const location = page.locator('#config-diagnostic').getByRole('button', {
+      name: position === 'top' ? /line 1, column 12/i : /line 101, column 12/i,
+    });
+    await expect(location).toBeVisible();
+    await config.evaluate((el, target) => {
+      el.scrollTop = target === 'top' ? el.scrollHeight : 0;
+    }, position);
+    const before = await config.evaluate((el) => ({
+      top: el.scrollTop,
+      height: el.scrollHeight,
+      visibleHeight: el.clientHeight,
+    }));
+    expect(before.height).toBeGreaterThan(before.visibleHeight + 20);
+    if (position === 'top') expect(before.top).toBeGreaterThan(20);
+    else expect(before.top).toBe(0);
+    await location.press('Enter');
+    await expect(config).toBeFocused();
+    const state = await config.evaluate((el, target) => {
+      const line = target === 'top' ? 0 : 100;
+      const top =
+        Number.parseFloat(getComputedStyle(el).paddingTop) + line * 20;
+      return {
+        selection: el.value.slice(el.selectionStart, el.selectionEnd),
+        visible:
+          top >= el.scrollTop && top + 20 <= el.scrollTop + el.clientHeight,
+      };
+    }, position);
+    expect(state.selection).toBe('2');
+    expect(state.visible).toBe(true);
+  });
+}
+
+test('configuration jump accounts for wrapped lines before the error', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.addStyleTag({
+    content:
+      '#config { width: 124px; font: 10px/20px monospace; padding: 2px; }',
+  });
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  const prefix = `/* ${'x'.repeat(2000)} */\n{"version":2}`;
+  await config.fill(prefix);
+  const targetTop = await config.evaluate(
+    (el) =>
+      el.scrollHeight -
+      Number.parseFloat(getComputedStyle(el).paddingBottom) -
+      20,
+  );
+  await config.fill(`${prefix}\n${'// comment\n'.repeat(100)}`);
+  await config.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await page
+    .locator('#config-diagnostic')
+    .getByRole('button', {
+      name: /line 2, column 12/i,
+    })
+    .press('Enter');
+  await expect(config).toBeFocused();
+  const state = await config.evaluate(
+    (el, top) => ({
+      selection: el.value.slice(el.selectionStart, el.selectionEnd),
+      visible:
+        top >= el.scrollTop && top + 20 <= el.scrollTop + el.clientHeight,
+    }),
+    targetTop,
+  );
+  expect(state.selection).toBe('2');
+  expect(state.visible).toBe(true);
+});
+
+test('configuration jump reveals a value horizontally in an unwrapped textarea', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.addStyleTag({
+    content:
+      '#config { width: 124px; font: 10px/20px monospace; padding: 2px; }',
+  });
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await config.evaluate((el) => {
+    el.wrap = 'off';
+  });
+  await config.fill(`/* ${'x'.repeat(300)} */ {"version":2}`);
+  await config.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  await page
+    .locator('#config-diagnostic')
+    .getByRole('button', { name: /line 1/i })
+    .press('Enter');
+  await expect(config).toBeFocused();
+  const state = await config.evaluate((el) => {
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = getComputedStyle(el).font;
+    const left =
+      Number.parseFloat(getComputedStyle(el).paddingLeft) +
+      context.measureText(el.value.slice(0, el.selectionStart)).width;
+    return {
+      selection: el.value.slice(el.selectionStart, el.selectionEnd),
+      visible:
+        left >= el.scrollLeft &&
+        left + context.measureText('2').width <= el.scrollLeft + el.clientWidth,
+    };
+  });
+  expect(state.selection).toBe('2');
+  expect(state.visible).toBe(true);
+});
+
+test('location columns count Unicode characters before the selected value', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await config.fill('/*😀*/ {"version":2}');
+  await page
+    .locator('#config-diagnostic')
+    .getByRole('button', {
+      name: /line 1, column 18/i,
+    })
+    .press('Enter');
+  await expect(config).toBeFocused();
+  expect(
+    await config.evaluate((el) =>
+      el.value.slice(el.selectionStart, el.selectionEnd),
+    ),
+  ).toBe('2');
+});
+
+test('syntax error navigation follows normalized CRLF and selects the offending token', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await config.fill('// 日本😀\r\n{"version":1,,}');
+  const location = page.locator('#config-diagnostic').getByRole('button', {
+    name: /line 2, column 14/i,
+  });
+  await location.press('Space');
+  await expect(config).toBeFocused();
+  expect(
+    await config.evaluate((el) =>
+      el.value.slice(el.selectionStart, el.selectionEnd),
+    ),
+  ).toBe(',');
+});
+
+test('an end-of-input diagnostic moves the caret without selecting text', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await config.fill('{');
+  await page
+    .locator('#config-diagnostic')
+    .getByRole('button', {
+      name: /line 1, column 2/i,
+    })
+    .press('Enter');
+  await expect(config).toBeFocused();
+  expect(
+    await config.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+  ).toEqual([1, 1]);
+});
+
+test('an end-of-input jump reveals the caret after many lines', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.addStyleTag({ content: '#config { line-height: 20px; }' });
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await config.fill(`{\n${'// comment\n'.repeat(100)}`);
+  await config.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page
+    .locator('#config-diagnostic')
+    .getByRole('button', {
+      name: /line 102, column 1/i,
+    })
+    .press('Enter');
+  await expect(config).toBeFocused();
+  const state = await config.evaluate((el) => ({
+    selection: [el.selectionStart, el.selectionEnd],
+    length: el.value.length,
+    remaining: el.scrollHeight - el.scrollTop - el.clientHeight,
+  }));
+  expect(state.selection).toEqual([state.length, state.length]);
+  expect(state.remaining).toBeLessThanOrEqual(2);
+});
+
+test('a configuration diagnostic without a location remains readable', async ({
+  page,
+}) => {
+  // This contract case cannot be reliably produced by a particular parser error.
+  await page.route('**/pkg/commit_msg_lint_web.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export default async function init() {}
+      export function defaultConfig() { return '{}'; }
+      export function lint() { return JSON.stringify({ diagnostics: [], configDiagnostic: { message: 'Configuration problem' } }); }`,
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#config-diagnostic')).toHaveText(
+    'Configuration problem',
+  );
+  await expect(
+    page.locator('#config-diagnostic').getByRole('button'),
+  ).toHaveCount(0);
+  await expect(page.locator('#result')).toBeEmpty();
+});
+
+test('rejecting configuration removes point diagnostics from the message editor', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Commit message' }).fill('');
+  await expect(page.locator('.cm-lintPoint-error')).toHaveCount(1);
+  await page
+    .getByRole('textbox', { name: 'Configuration (JSONC, optional)' })
+    .fill('{');
+  await expect(page.locator('#config-diagnostic')).toContainText(
+    'Unterminated object',
+  );
+  await expect(page.locator('.cm-lintPoint-error')).toHaveCount(0);
+  await expect(page.locator('#result')).toBeEmpty();
+});
+
+test('reset recovers from invalid configuration without changing the commit message', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const editor = page.getByRole('textbox', { name: 'Commit message' });
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await expect(config).toBeEnabled();
+  const defaults = await config.inputValue();
+  await editor.fill('unknown: x');
+  await config.fill('{');
+  await expect(page.locator('#config-diagnostic')).toContainText(
+    'Unterminated object',
+  );
+  await page
+    .getByRole('button', { name: 'Reset configuration to defaults' })
+    .click();
+  await expect(config).toHaveValue(defaults);
+  await expect(editor).toHaveText('unknown: x');
+  await expect(page.locator('#config-diagnostic')).toBeEmpty();
+  await expect(page.locator('#result')).toContainText('error[type-enum]');
+  await expect(page.locator('.cm-lintRange-error')).toHaveText('unknown');
+});
+
+test('blank and whitespace use defaults, while JSONC comments and trailing commas are accepted', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const editor = page.getByRole('textbox', { name: 'Commit message' });
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await editor.fill('unknown: x');
+  for (const text of ['', '  \n\t']) {
+    await config.fill(text);
+    await expect(page.locator('#config-diagnostic')).toBeEmpty();
+    await expect(page.locator('#result')).toContainText('error[type-enum]');
+  }
+  await config.fill(
+    '{ // custom types\n "version": 1, "conventional": { "types": ["unknown",], },\n}',
+  );
+  await expect(page.locator('#config-diagnostic')).toBeEmpty();
+  await expect(page.locator('#result')).toContainText('No problems found.');
+  await config.fill('// comments are not an empty configuration');
+  await expect(page.locator('#config-diagnostic')).not.toBeEmpty();
+  await expect(page.locator('#result')).toBeEmpty();
+});
+
 test('configuration errors clear marks and reset preserves the message', async ({
   page,
 }) => {
@@ -216,9 +546,13 @@ test('configuration errors clear marks and reset preserves the message', async (
   await editor.fill('unknown: x');
   await expect(page.locator('.cm-lintRange-error')).toHaveText('unknown');
   await config.fill('{');
-  await expect(page.locator('#result')).toContainText('invalid configuration:');
+  await expect(page.locator('#config-diagnostic')).toContainText(
+    'Unterminated object',
+  );
+  await expect(page.locator('#result')).toBeEmpty();
   await expect(page.locator('.cm-lintRange')).toHaveCount(0);
   await config.fill('{"version":1,"conventional":{"types":["unknown"]}}');
+  await expect(page.locator('#config-diagnostic')).toBeEmpty();
   await expect(page.locator('#result')).toContainText('No problems found.');
   await page
     .getByRole('button', { name: 'Reset configuration to defaults' })

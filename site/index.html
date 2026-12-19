@@ -10,6 +10,7 @@
   #message { border: 1px solid #767676; }
   #message .cm-editor { min-height: 10rem; }
   #result button { text-align: left; font: inherit; color: inherit; }
+  #config-diagnostic button { margin-left: 0.5em; font: inherit; }
   .error { color: #b00020; }
   .warning { color: #9a6700; }
 </style>
@@ -29,7 +30,8 @@
 <p>Defaults are shown below. Leave this empty to use the default configuration.
   By default, recognized merge, revert, and autosquash messages are skipped by all checks, including
   width checks. Edit <code>ignore</code> below to change which messages are skipped.</p>
-<textarea id="config" rows="12" placeholder='{"version": 1}' disabled></textarea>
+<textarea id="config" rows="12" placeholder='{"version": 1}' aria-describedby="config-diagnostic" disabled></textarea>
+<div id="config-diagnostic" class="error" role="status" aria-live="polite"></div>
 <p><button id="reset-config" type="button" disabled>Reset configuration to defaults</button></p>
 <h2>Diagnostics</h2>
 <ul id="result"></ul>
