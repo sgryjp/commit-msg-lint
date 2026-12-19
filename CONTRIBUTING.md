@@ -20,6 +20,12 @@ python -m pip install --user --upgrade prek
 
 ## Development and validation
 
+Build the native CLI into `target/debug/`:
+
+```sh
+cargo build --locked
+```
+
 Run all Rust tests:
 
 ```sh
@@ -69,15 +75,23 @@ If generation fails, the existing file is preserved; fix the reported error and 
 
 ## Web demo
 
-To build and preview the WebAssembly demo locally, install the WebAssembly target and `wasm-pack`:
+For local development, install Node.js 22 and run this setup from the repository root:
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-pack
-wasm-pack build web --target web --release --out-dir ../site/pkg
 npm ci
-npm run build
 ```
+
+Build or rebuild the demo from the repository root:
+
+```sh
+python scripts/build_demo.py
+```
+
+Use `python3` if your system does not provide `python`.
+The script builds both the WebAssembly package and the JavaScript bundle.
+Pass `--release` to use the optimized WebAssembly build that GitHub Pages uses.
 
 Serve the generated files over HTTP rather than opening `site/index.html` directly:
 
