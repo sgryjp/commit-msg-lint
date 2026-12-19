@@ -14,12 +14,45 @@ config.value = defaults;
 config.disabled = false;
 resetConfig.disabled = false;
 
+const solarizedPalette = {
+  base03: '#002b36',
+  base01: '#586e75',
+  base1: '#93a1a1',
+  base2: '#eee8d5',
+  base3: '#fdf6e3',
+  blue: '#268bd2',
+};
+
+const solarizedLight = EditorView.theme({
+  '&': {
+    backgroundColor: solarizedPalette.base3,
+    color: solarizedPalette.base01,
+  },
+  '&.cm-focused': { outlineColor: solarizedPalette.blue },
+  '.cm-content': { caretColor: solarizedPalette.base01 },
+  '.cm-content::selection, .cm-content ::selection': {
+    backgroundColor: solarizedPalette.base1,
+    color: solarizedPalette.base03,
+  },
+  '.cm-gutters, .cm-panels, .cm-tooltip': {
+    backgroundColor: solarizedPalette.base2,
+    borderColor: solarizedPalette.base1,
+    color: solarizedPalette.base01,
+  },
+  '.cm-panel.cm-panel-lint ul [aria-selected], .cm-panel.cm-panel-lint ul:focus [aria-selected]':
+    {
+      backgroundColor: solarizedPalette.base1,
+      color: solarizedPalette.base03,
+    },
+});
+
 let scheduled = false;
 const editor = new EditorView({
   parent: document.getElementById('message'),
   state: EditorState.create({
     doc: 'feat: add parser',
     extensions: [
+      solarizedLight,
       lineNumbers(),
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap, ...lintKeymap]),

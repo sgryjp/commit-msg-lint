@@ -1,5 +1,47 @@
 const { test, expect } = require('@playwright/test');
 
+test('uses Solarized Light for the commit message editor and gutters', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.cm-editor')).toHaveCSS(
+    'background-color',
+    'rgb(253, 246, 227)',
+  );
+  await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveCSS(
+    'color',
+    'rgb(88, 110, 117)',
+  );
+  await expect(page.locator('.cm-gutters')).toHaveCSS(
+    'background-color',
+    'rgb(238, 232, 213)',
+  );
+});
+
+test('uses Solarized Light for the keyboard-selected diagnostic, focused or not', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const editor = page.getByRole('textbox', { name: 'Commit message' });
+  await editor.fill('unknown: x.');
+  await expect(page.locator('#result')).toContainText(
+    'error[subject-full-stop]',
+  );
+  await editor.press('ControlOrMeta+Shift+M');
+  const diagnostics = page.getByRole('listbox', { name: 'Diagnostics' });
+  await expect(diagnostics).toBeFocused();
+  const selected = diagnostics.locator('[aria-selected="true"]');
+  await expect(selected).toContainText('error[type-enum]');
+  await diagnostics.press('ArrowDown');
+  await expect(selected).toContainText('error[subject-full-stop]');
+  await expect(selected).toHaveCSS('background-color', 'rgb(147, 161, 161)');
+  await expect(selected).toHaveCSS('color', 'rgb(0, 43, 54)');
+  await editor.focus();
+  await expect(diagnostics).not.toBeFocused();
+  await expect(selected).toHaveCSS('background-color', 'rgb(147, 161, 161)');
+  await expect(selected).toHaveCSS('color', 'rgb(0, 43, 54)');
+});
+
 test('marks an invalid type and retains its diagnostic in the list', async ({
   page,
 }) => {
