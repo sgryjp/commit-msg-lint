@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use jsonc_parser::{ParseOptions, parse_to_serde_value};
+use jsonc_parser::common::Ranged;
+use jsonc_parser::{ParseOptions, parse_to_ast, parse_to_serde_value};
 use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
@@ -343,6 +344,47 @@ pub(crate) fn default_rule_severity(id: &str) -> Severity {
     )
 }
 
+/// The first error found while parsing or validating a configuration.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ConfigDiagnostic {
+    pub message: String,
+    /// UTF-8 byte range in the configuration source, when available.
+    pub range: Option<std::ops::Range<usize>>,
+}
+
+enum SourcePart<'a> {
+    Property(&'a str),
+    Index(usize),
+    Key(&'a str),
+}
+
+fn semantic_diagnostic(
+    input: &str,
+    message: impl Into<String>,
+    path: &[SourcePart<'_>],
+) -> ConfigDiagnostic {
+    let range = (|| {
+        let ast = parse_to_ast(input, &Default::default(), &JSONC_OPTIONS).ok()?;
+        let mut value = ast.value.as_ref()?;
+        for part in path {
+            match part {
+                SourcePart::Property(name) => value = &value.as_object()?.get(name)?.value,
+                SourcePart::Index(index) => value = value.as_array()?.elements.get(*index)?,
+                SourcePart::Key(name) => {
+                    let range = value.as_object()?.get(name)?.name.range();
+                    return Some(range.start..range.end);
+                }
+            }
+        }
+        let range = value.range();
+        Some(range.start..range.end)
+    })();
+    ConfigDiagnostic {
+        message: message.into(),
+        range,
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Config {
     pub types: Vec<String>,
@@ -565,36 +607,72 @@ impl Config {
     }
 
     pub fn parse(input: &str) -> Result<Self, String> {
-        let raw: RawConfig =
-            parse_to_serde_value(input, &JSONC_OPTIONS).map_err(|e| e.to_string())?;
+        Self::parse_diagnostic(input).map_err(|diagnostic| diagnostic.message)
+    }
+
+    /// Parses the same JSONC as [`Self::parse`], preserving an optional source range.
+    pub fn parse_diagnostic(input: &str) -> Result<Self, ConfigDiagnostic> {
+        let raw: RawConfig = parse_to_serde_value(input, &JSONC_OPTIONS).map_err(|e| {
+            let range = e.range();
+            ConfigDiagnostic {
+                message: e.to_string(),
+                // The deserializer synthesizes a null token at EOF for an empty document.
+                // A zero-width custom error therefore has no trustworthy source token.
+                range: if (matches!(e.kind(), jsonc_parser::errors::ParseErrorKind::Custom(_))
+                    && range.start == range.end)
+                    || range.start > range.end
+                    || input.get(range.start..range.end).is_none()
+                {
+                    None
+                } else {
+                    Some(range.start..range.end)
+                },
+            }
+        })?;
         if raw.version != 1 {
-            return Err("version must be 1".into());
+            return Err(semantic_diagnostic(
+                input,
+                "version must be 1",
+                &[SourcePart::Property("version")],
+            ));
         }
 
         let mut config = Self {
             ignore: raw.ignore,
             ..Self::default()
         };
-        if raw
+        if let Some(index) = raw
             .trailer
             .additional_known_keys
             .iter()
-            .any(|key| !valid_trailer_key(key))
+            .position(|key| !valid_trailer_key(key))
         {
-            return Err(
-                "trailer additional-known-keys must contain only valid Trailer keys".into(),
-            );
+            return Err(semantic_diagnostic(
+                input,
+                "trailer additional-known-keys must contain only valid Trailer keys",
+                &[
+                    SourcePart::Property("trailer"),
+                    SourcePart::Property("additional-known-keys"),
+                    SourcePart::Index(index),
+                ],
+            ));
         }
         for (name, keys) in [
             ("allowed-keys", &raw.trailer.allowed_keys),
             ("required-keys", &raw.trailer.required_keys),
         ] {
-            if keys
+            if let Some(index) = keys
                 .as_ref()
-                .is_some_and(|keys| keys.iter().any(|key| !valid_trailer_key(key)))
+                .and_then(|keys| keys.iter().position(|key| !valid_trailer_key(key)))
             {
-                return Err(format!(
-                    "trailer {name} must contain only valid Trailer keys"
+                return Err(semantic_diagnostic(
+                    input,
+                    format!("trailer {name} must contain only valid Trailer keys"),
+                    &[
+                        SourcePart::Property("trailer"),
+                        SourcePart::Property(name),
+                        SourcePart::Index(index),
+                    ],
                 ));
             }
         }
@@ -606,12 +684,18 @@ impl Config {
             ("allowed-keys", raw.trailer.allowed_keys.as_ref()),
             ("required-keys", raw.trailer.required_keys.as_ref()),
         ] {
-            if keys.is_some_and(|keys| {
+            if let Some(index) = keys.and_then(|keys| {
                 keys.iter()
-                    .any(|key| key.eq_ignore_ascii_case("BREAKING-CHANGE"))
+                    .position(|key| key.eq_ignore_ascii_case("BREAKING-CHANGE"))
             }) {
-                return Err(format!(
-                    "trailer {name} must not contain reserved key BREAKING-CHANGE"
+                return Err(semantic_diagnostic(
+                    input,
+                    format!("trailer {name} must not contain reserved key BREAKING-CHANGE"),
+                    &[
+                        SourcePart::Property("trailer"),
+                        SourcePart::Property(name),
+                        SourcePart::Index(index),
+                    ],
                 ));
             }
         }
@@ -634,7 +718,14 @@ impl Config {
         }
         if let Some(width) = raw.display_width.ambiguous_width {
             if !matches!(width, 1 | 2) {
-                return Err("ambiguous-width must be 1 or 2".into());
+                return Err(semantic_diagnostic(
+                    input,
+                    "ambiguous-width must be 1 or 2",
+                    &[
+                        SourcePart::Property("display-width"),
+                        SourcePart::Property("ambiguous-width"),
+                    ],
+                ));
             }
             config.ambiguous_width = width;
         }
@@ -642,16 +733,38 @@ impl Config {
             let metadata = RULE_METADATA
                 .iter()
                 .find(|metadata| metadata.id == id)
-                .ok_or_else(|| format!("unknown rule: {id}"))?;
+                .ok_or_else(|| {
+                    semantic_diagnostic(
+                        input,
+                        format!("unknown rule: {id}"),
+                        &[SourcePart::Property("rules"), SourcePart::Key(&id)],
+                    )
+                })?;
             if let Some(policy) = override_rule.policy {
                 if id != "breaking-change-marker-style" {
-                    return Err(format!("{id} does not support policy"));
+                    return Err(semantic_diagnostic(
+                        input,
+                        format!("{id} does not support policy"),
+                        &[
+                            SourcePart::Property("rules"),
+                            SourcePart::Property(&id),
+                            SourcePart::Property("policy"),
+                        ],
+                    ));
                 }
                 config.breaking_change_marker_policy = policy;
             }
             if let Some(style) = override_rule.style {
                 if id != "breaking-change-token-style" {
-                    return Err(format!("{id} does not support style"));
+                    return Err(semantic_diagnostic(
+                        input,
+                        format!("{id} does not support style"),
+                        &[
+                            SourcePart::Property("rules"),
+                            SourcePart::Property(&id),
+                            SourcePart::Property("style"),
+                        ],
+                    ));
                 }
                 config.breaking_change_token_style = style;
             }
@@ -661,7 +774,15 @@ impl Config {
             }
             if let Some(severity) = override_rule.severity {
                 if !metadata.kind.supports_severity() {
-                    return Err(format!("{id} uses thresholds, not severity"));
+                    return Err(semantic_diagnostic(
+                        input,
+                        format!("{id} uses thresholds, not severity"),
+                        &[
+                            SourcePart::Property("rules"),
+                            SourcePart::Property(&id),
+                            SourcePart::Property("severity"),
+                        ],
+                    ));
                 }
                 rule.severity = severity;
                 for threshold in &mut rule.thresholds {
@@ -670,38 +791,91 @@ impl Config {
             }
             if let Some(thresholds) = override_rule.thresholds {
                 if !metadata.kind.supports_thresholds() {
-                    return Err(format!("{id} does not support thresholds"));
+                    return Err(semantic_diagnostic(
+                        input,
+                        format!("{id} does not support thresholds"),
+                        &[
+                            SourcePart::Property("rules"),
+                            SourcePart::Property(&id),
+                            SourcePart::Property("thresholds"),
+                        ],
+                    ));
                 }
                 if override_rule.severity.is_some() {
-                    return Err(format!("{id} cannot specify both severity and thresholds"));
+                    return Err(semantic_diagnostic(
+                        input,
+                        format!("{id} cannot specify both severity and thresholds"),
+                        &[SourcePart::Property("rules"), SourcePart::Property(&id)],
+                    ));
                 }
-                if thresholds.is_empty()
-                    || thresholds.windows(2).any(|pair| {
+                let invalid_index = thresholds
+                    .windows(2)
+                    .position(|pair| {
                         pair[0].limit >= pair[1].limit || pair[0].severity > pair[1].severity
                     })
-                {
-                    return Err(format!("{id} has invalid thresholds"));
+                    .map(|index| index + 1);
+                if thresholds.is_empty() || invalid_index.is_some() {
+                    let mut path = vec![
+                        SourcePart::Property("rules"),
+                        SourcePart::Property(&id),
+                        SourcePart::Property("thresholds"),
+                    ];
+                    if let Some(index) = invalid_index {
+                        path.push(SourcePart::Index(index));
+                    }
+                    return Err(semantic_diagnostic(
+                        input,
+                        format!("{id} has invalid thresholds"),
+                        &path,
+                    ));
                 }
                 rule.thresholds = thresholds;
             }
         }
         if config.rules["type-enum"].enabled && config.types.is_empty() {
-            return Err("types must not be empty when type-enum is enabled".into());
+            return Err(semantic_diagnostic(
+                input,
+                "types must not be empty when type-enum is enabled",
+                &[
+                    SourcePart::Property("conventional"),
+                    SourcePart::Property("types"),
+                ],
+            ));
         }
         if raw.conventional.scope_required
             && config.allowed_scopes.as_ref().is_some_and(Vec::is_empty)
         {
-            return Err("scope-required cannot be combined with empty allowed-scopes".into());
+            return Err(semantic_diagnostic(
+                input,
+                "scope-required cannot be combined with empty allowed-scopes",
+                &[SourcePart::Property("conventional")],
+            ));
         }
         if config.rules["scope-enum"].enabled && config.allowed_scopes.is_none() {
-            return Err("scope-enum requires allowed-scopes".into());
+            return Err(semantic_diagnostic(
+                input,
+                "scope-enum requires allowed-scopes",
+                &[
+                    SourcePart::Property("rules"),
+                    SourcePart::Property("scope-enum"),
+                    SourcePart::Property("enabled"),
+                ],
+            ));
         }
         for policy in TRAILER_POLICY_METADATA {
             if config.rules[policy.rule_id].enabled && !policy.setting.is_configured(&config) {
-                return Err(format!(
-                    "{} requires trailer {}",
-                    policy.rule_id,
-                    policy.setting.name()
+                return Err(semantic_diagnostic(
+                    input,
+                    format!(
+                        "{} requires trailer {}",
+                        policy.rule_id,
+                        policy.setting.name()
+                    ),
+                    &[
+                        SourcePart::Property("rules"),
+                        SourcePart::Property(policy.rule_id),
+                        SourcePart::Property("enabled"),
+                    ],
                 ));
             }
         }

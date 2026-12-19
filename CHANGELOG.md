@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Show configuration diagnostics in the Web demo, with navigation to the relevant setting when available.
+
 ### Changed
 
 - Use Solarized Light for the commit message editor in the Web demo.

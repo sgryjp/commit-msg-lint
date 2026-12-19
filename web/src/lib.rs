@@ -8,14 +8,26 @@ pub fn default_config() -> Result<String, String> {
     Config::default_json().map_err(|e| format!("could not serialize default configuration: {e}"))
 }
 
-/// Lints `message` with JSONC `config` (empty means defaults) and returns a JSON array of
-/// `{line, rule, severity, message, from, to}` objects. Positions are UTF-16 offsets.
+/// Lints `message` with JSONC `config` (empty means defaults) and returns a JSON object
+/// containing commit-message diagnostics and a configuration diagnostic. Positions are UTF-16 offsets.
 #[wasm_bindgen(js_name = lint)]
 pub fn lint_message(message: &str, config: &str) -> Result<String, String> {
     let config = if config.trim().is_empty() {
         Config::default()
     } else {
-        Config::parse(config).map_err(|e| format!("invalid configuration: {e}"))?
+        match Config::parse_diagnostic(config) {
+            Ok(config) => config,
+            Err(diagnostic) => {
+                let mut config_diagnostic = json!({"message": diagnostic.message});
+                if let Some(range) = diagnostic.range {
+                    config_diagnostic["from"] = json!(config[..range.start].encode_utf16().count());
+                    config_diagnostic["to"] = json!(config[..range.end].encode_utf16().count());
+                }
+                return Ok(
+                    json!({"diagnostics": [], "configDiagnostic": config_diagnostic}).to_string(),
+                );
+            }
+        }
     };
     let diagnostics: Vec<_> = lint(message, &config)
         .into_iter()
@@ -30,7 +42,7 @@ pub fn lint_message(message: &str, config: &str) -> Result<String, String> {
             })
         })
         .collect();
-    Ok(serde_json::Value::Array(diagnostics).to_string())
+    Ok(json!({"diagnostics": diagnostics, "configDiagnostic": null}).to_string())
 }
 
 #[cfg(test)]
@@ -56,8 +68,14 @@ mod tests {
             "Merge branch x",
             "Revert x",
         ] {
-            let result = lint_message(&format!("{header}{body}"), "").unwrap();
-            assert_eq!(result, "[]", "{header}");
+            let result: serde_json::Value =
+                serde_json::from_str(&lint_message(&format!("{header}{body}"), "").unwrap())
+                    .unwrap();
+            assert_eq!(
+                result,
+                json!({"diagnostics": [], "configDiagnostic": null}),
+                "{header}"
+            );
         }
     }
 
@@ -72,7 +90,7 @@ mod tests {
             let diagnostics: serde_json::Value =
                 serde_json::from_str(&lint_message(header, &config).unwrap()).unwrap();
             assert!(
-                diagnostics
+                diagnostics["diagnostics"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -84,7 +102,9 @@ mod tests {
             } else {
                 "Merge branch x"
             };
-            assert_eq!(lint_message(other_header, &config).unwrap(), "[]");
+            let result: serde_json::Value =
+                serde_json::from_str(&lint_message(other_header, &config).unwrap()).unwrap();
+            assert_eq!(result, json!({"diagnostics": [], "configDiagnostic": null}));
         }
     }
 
@@ -98,13 +118,19 @@ mod tests {
             }
         }"#;
         for message in ["custom: invalid\n\n\u{0001}", "bad 日本語 message"] {
-            assert_eq!(lint_message(message, config).unwrap(), "[]", "{message}");
+            let result: serde_json::Value =
+                serde_json::from_str(&lint_message(message, config).unwrap()).unwrap();
+            assert_eq!(
+                result,
+                json!({"diagnostics": [], "configDiagnostic": null}),
+                "{message}"
+            );
         }
         for message in ["bad header", "bad header\n\n日本語"] {
             let diagnostics: serde_json::Value =
                 serde_json::from_str(&lint_message(message, config).unwrap()).unwrap();
             assert!(
-                diagnostics
+                diagnostics["diagnostics"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -122,7 +148,10 @@ mod tests {
         ] {
             let diagnostics: serde_json::Value =
                 serde_json::from_str(&lint_message(message, "").unwrap()).unwrap();
-            assert!(!diagnostics.as_array().unwrap().is_empty(), "{message}");
+            assert!(
+                !diagnostics["diagnostics"].as_array().unwrap().is_empty(),
+                "{message}"
+            );
         }
     }
 
@@ -133,10 +162,12 @@ mod tests {
             r#"{"version":1,"ignore":{"header-patterns":[""]}}"#,
             r#"{"version":1,"ignore":{"header-patterns":["["]}}"#,
         ] {
-            let error = lint_message("fixup! invalid", config).unwrap_err();
+            let result: serde_json::Value =
+                serde_json::from_str(&lint_message("fixup! invalid", config).unwrap()).unwrap();
+            assert_eq!(result["diagnostics"], json!([]), "{config}");
             assert!(
-                error.starts_with("invalid configuration:"),
-                "{config}: {error}"
+                result["configDiagnostic"]["message"].as_str().is_some(),
+                "{config}"
             );
         }
     }
@@ -179,7 +210,11 @@ mod tests {
             ),
             lint_message("feat: x", r#"{"version":1}"#)
         );
-        assert!(lint_message("feat: x", r#"{"version":1,"$schema":null}"#).is_err());
+        let result: serde_json::Value = serde_json::from_str(
+            &lint_message("feat: x", r#"{"version":1,"$schema":null}"#).unwrap(),
+        )
+        .unwrap();
+        assert!(result["configDiagnostic"]["message"].as_str().is_some());
     }
 
     #[test]
@@ -189,8 +224,11 @@ mod tests {
             r#"{"version":1,"conventional":{"types":null}}"#,
             r#"{"version":1,"rules":{"type-case":{},"type-case":{}}}"#,
         ] {
+            let result: serde_json::Value =
+                serde_json::from_str(&lint_message("feat: x", config).unwrap()).unwrap();
+            assert_eq!(result["diagnostics"], json!([]), "{config}");
             assert!(
-                lint_message("feat: x", config).is_err(),
+                result["configDiagnostic"]["message"].as_str().is_some(),
                 "accepted {config}"
             );
         }
