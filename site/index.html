@@ -6,9 +6,9 @@
 <title>commit-msg-lint demo</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
-  textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
-  #message { border: 1px solid #767676; }
+  #message, #config { border: 1px solid #767676; }
   #message .cm-editor { min-height: 10rem; }
+  #config .cm-editor { height: 14rem; }
   #result button { text-align: left; font: inherit; color: inherit; }
   #config-diagnostic button { margin-left: 0.5em; font: inherit; }
   .error { color: #b00020; }
@@ -26,11 +26,11 @@
 <h2 id="message-label">Commit message</h2>
 <div id="message"></div>
 <p>Open the editor diagnostics panel with Ctrl-Shift-M (Cmd-Shift-M on macOS).</p>
-<h2><label for="config">Configuration (JSONC, optional)</label></h2>
+<h2 id="config-label">Configuration (JSONC, optional)</h2>
 <p>Defaults are shown below. Leave this empty to use the default configuration.
   By default, recognized merge, revert, and autosquash messages are skipped by all checks, including
   width checks. Edit <code>ignore</code> below to change which messages are skipped.</p>
-<textarea id="config" rows="12" placeholder='{"version": 1}' aria-describedby="config-diagnostic" disabled></textarea>
+<div id="config"></div>
 <div id="config-diagnostic" class="error" role="status" aria-live="polite"></div>
 <p><button id="reset-config" type="button" disabled>Reset configuration to defaults</button></p>
 <h2>Diagnostics</h2>
