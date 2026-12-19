@@ -14,12 +14,28 @@ config.value = defaults;
 config.disabled = false;
 resetConfig.disabled = false;
 
+const solarizedLight = EditorView.theme({
+  '&': { backgroundColor: '#fdf6e3', color: '#586e75' },
+  '&.cm-focused': { outlineColor: '#268bd2' },
+  '.cm-content': { caretColor: '#586e75' },
+  '.cm-content::selection, .cm-content ::selection': {
+    backgroundColor: '#93a1a1',
+    color: '#002b36',
+  },
+  '.cm-gutters, .cm-panels, .cm-tooltip': {
+    backgroundColor: '#eee8d5',
+    borderColor: '#93a1a1',
+    color: '#586e75',
+  },
+});
+
 let scheduled = false;
 const editor = new EditorView({
   parent: document.getElementById('message'),
   state: EditorState.create({
     doc: 'feat: add parser',
     extensions: [
+      solarizedLight,
       lineNumbers(),
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap, ...lintKeymap]),

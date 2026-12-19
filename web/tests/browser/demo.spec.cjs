@@ -1,5 +1,23 @@
 const { test, expect } = require('@playwright/test');
 
+test('uses Solarized Light for the commit message editor and gutters', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.cm-editor')).toHaveCSS(
+    'background-color',
+    'rgb(253, 246, 227)',
+  );
+  await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveCSS(
+    'color',
+    'rgb(88, 110, 117)',
+  );
+  await expect(page.locator('.cm-gutters')).toHaveCSS(
+    'background-color',
+    'rgb(238, 232, 213)',
+  );
+});
+
 test('marks an invalid type and retains its diagnostic in the list', async ({
   page,
 }) => {
