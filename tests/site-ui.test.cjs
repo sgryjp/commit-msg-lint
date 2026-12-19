@@ -28,6 +28,7 @@ async function setup() {
   }
   EditorView.contentAttributes = { of: x => x };
   EditorView.lineWrapping = {};
+  EditorView.theme = () => ({});
   EditorView.updateListener = { of: x => x };
   const EditorState = { create: ({ doc, extensions }) => ({ doc: { toString: () => doc }, extensions }) };
   const setDiagnostics = (_, diagnostics) => diagnostics;
