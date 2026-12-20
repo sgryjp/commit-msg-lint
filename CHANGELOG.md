@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Show configuration diagnostics in the Web demo, with navigation to the relevant setting when available.
+- Add example messages to the Web demo for trying trailing-period and display-width diagnostics.
 
 ### Changed
 
+- Place the Web demo's message editor and diagnostics together, with configuration collapsed until needed.
 - Use Solarized Light for the commit message editor in the Web demo.
 
 ## [0.1.0] - 2026-12-18
