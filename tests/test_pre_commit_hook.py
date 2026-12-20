@@ -13,7 +13,9 @@ HOOK_MANIFEST = ".pre-commit-hooks.yaml"
 WARNING_MESSAGE = "feat: " + "x" * 45
 
 
-def run(command: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def run(
+    command: list[str], cwd: Path, env: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         command,
         cwd=cwd,
@@ -139,7 +141,9 @@ def verify_strict_mode_rejects_warnings(repo: Path, env: dict[str, str]) -> None
         )
 
 
-def verify_strict_entry_override_rejects_warnings(repo: Path, env: dict[str, str]) -> None:
+def verify_strict_entry_override_rejects_warnings(
+    repo: Path, env: dict[str, str]
+) -> None:
     result = commit_with_message(repo, WARNING_MESSAGE, env, 5)
     output = result.stdout + result.stderr
     if result.returncode == 0 or "warning[header-max-width]" not in output:
@@ -191,7 +195,11 @@ def main() -> None:
         write_consumer_config(consumer, source, revision, strict=False)
         (consumer / "tracked.txt").write_text("initial\n", encoding="utf-8")
         run(["git", "add", "--all"], consumer, env)
-        run(["git", "commit", "--quiet", "-m", "chore: initialize test repo"], consumer, env)
+        run(
+            ["git", "commit", "--quiet", "-m", "chore: initialize test repo"],
+            consumer,
+            env,
+        )
         run([pre_commit, "install", "--hook-type", "commit-msg"], consumer, env)
 
         verify_valid_commit_is_accepted(consumer, env)
@@ -200,7 +208,9 @@ def main() -> None:
         write_consumer_config(consumer, source, revision, strict=True)
         run(["git", "add", ".pre-commit-config.yaml"], consumer, env)
         verify_strict_mode_rejects_warnings(consumer, env)
-        write_consumer_config(consumer, source, revision, strict=False, override_entry=True)
+        write_consumer_config(
+            consumer, source, revision, strict=False, override_entry=True
+        )
         run(["git", "add", ".pre-commit-config.yaml"], consumer, env)
         verify_strict_entry_override_rejects_warnings(consumer, env)
 

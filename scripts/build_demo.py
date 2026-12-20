@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--release", action="store_true", help="build optimized WebAssembly")
+    parser.add_argument(
+        "--release", action="store_true", help="build optimized WebAssembly"
+    )
     args = parser.parse_args()
     profile = "--release" if args.release else "--dev"
 

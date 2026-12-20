@@ -31,16 +31,16 @@ def run_cargo(*arguments: str) -> str:
     output = result.stdout + result.stderr
     if result.returncode != 0:
         command = " ".join(["cargo", *arguments])
-        raise RuntimeError(f"{command} failed with status {result.returncode}:\n{output}")
+        raise RuntimeError(
+            f"{command} failed with status {result.returncode}:\n{output}"
+        )
     return output
 
 
 def listed_fixture_tests(output: str, identifier: str) -> list[str]:
     suffix = f"{identifier}: test"
     return [
-        line[: -len(": test")]
-        for line in output.splitlines()
-        if line.endswith(suffix)
+        line[: -len(": test")] for line in output.splitlines() if line.endswith(suffix)
     ]
 
 
@@ -54,7 +54,9 @@ def main() -> None:
         case_directory.mkdir()
         created = True
         (case_directory / "case.toml").write_bytes(b"args = []\nexit_code = 0\n")
-        (case_directory / "message.txt").write_bytes(b"feat: verify fixture discovery\n")
+        (case_directory / "message.txt").write_bytes(
+            b"feat: verify fixture discovery\n"
+        )
         (case_directory / "stdout.txt").write_bytes(b"")
         (case_directory / "stderr.txt").write_bytes(b"")
 

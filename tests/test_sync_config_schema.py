@@ -80,9 +80,18 @@ class SyncConfigSchemaTests(unittest.TestCase):
     def test_staged_deletion_is_recreated_and_fails_until_added(self):
         self.stage_schema(self.schema)
         self.git(
-            "-c", "user.name=Schema Test", "-c", "user.email=schema@example.invalid",
-            "-c", f"core.hooksPath={self.root / 'no-hooks'}", "-c", "commit.gpgsign=false",
-            "commit", "--quiet", "-m", "test schema",
+            "-c",
+            "user.name=Schema Test",
+            "-c",
+            "user.email=schema@example.invalid",
+            "-c",
+            f"core.hooksPath={self.root / 'no-hooks'}",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "-m",
+            "test schema",
         )
         self.git("rm", "--quiet", "--", sync.SCHEMA_PATH.as_posix())
         self.assertFalse(self.path.exists())
@@ -135,7 +144,9 @@ class SyncConfigSchemaTests(unittest.TestCase):
         self.git("add", "--", sync.SCHEMA_PATH.as_posix())
         self.assertEqual(self.run_sync()[0], 0)
 
-    def test_generator_failure_preserves_existing_schema_even_after_partial_output(self):
+    def test_generator_failure_preserves_existing_schema_even_after_partial_output(
+        self,
+    ):
         original = b"existing schema\n"
         self.stage_schema(original)
         result, message = self.run_sync(output=b"partial output", exit_code=2)
