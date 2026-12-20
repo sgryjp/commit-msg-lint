@@ -1,0 +1,106 @@
+:root {
+  --ink: #002b36;
+  --muted: #52666d;
+  --line: #c5cfd0;
+  --focus: #175d83;
+  --error: #b00020;
+  --warning: #9a6700;
+  color: var(--ink);
+  background: #fff;
+  font: 100%/1.55 system-ui, sans-serif;
+}
+
+body {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem) 2rem;
+}
+
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.08; letter-spacing: -0.045em; }
+h2 { font-size: 1rem; line-height: 1.4; }
+.intro p { margin-top: 0.65rem; color: var(--muted); }
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  margin-top: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.message-pane, .diagnostics-pane { min-width: 0; }
+.workbench h2 { padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+.diagnostics-pane { border-left: 1px solid var(--line); }
+#message .cm-editor { min-height: 10rem; font-size: 0.9375rem; }
+#message .cm-scroller { min-height: inherit; }
+#message .cm-content { padding: 0.625rem 0; }
+#message .cm-line { padding-inline: 0.625rem; }
+#message .cm-lineNumbers .cm-gutterElement { padding-inline: 0.5rem; }
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+}
+
+.examples span { color: var(--muted); }
+.examples button, #reset-config, #config-diagnostic button {
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  background: #fff;
+}
+
+button { color: inherit; font: inherit; cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: default; }
+button:not(:disabled):hover, summary:hover { background: #f0f5f5; }
+:where(a, button, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cm-editor.cm-focused { outline-offset: -2px; }
+
+#result { list-style: none; padding: 0; margin: 0; }
+#result li:not(:has(button)), #lint-unavailable:not(:empty), #diagnostics-help { padding: 0.75rem 1rem; }
+#result li + li { border-top: 1px solid var(--line); }
+#result button {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#result button:hover { background: #f0f5f5; }
+#result button:focus-visible { outline-offset: -2px; }
+.diagnostic-label { display: block; margin-bottom: 0.25rem; font-size: 0.8125rem; }
+.diagnostic-label .location { color: var(--muted); margin-right: 0.75rem; }
+.error { color: var(--error); }
+.warning { color: var(--warning); }
+.hint { color: var(--muted); font-size: 0.875rem; }
+#diagnostics-help { border-top: 1px solid var(--line); }
+#config-diagnostic:empty { margin-top: 0; }
+.shortcut { margin: 0.75rem 0 1.5rem; }
+kbd { font-size: inherit; }
+
+#configuration { border-block: 1px solid var(--line); }
+summary { cursor: pointer; padding: 0.75rem 1rem; font-weight: 600; }
+.config-content { padding: 0.25rem 1rem 1rem; }
+.config-content p { max-width: 65ch; margin-bottom: 0.75rem; color: var(--muted); }
+#config { border: 1px solid var(--line); }
+#config .cm-editor { height: 14rem; }
+#config-diagnostic { margin-top: 0.5rem; overflow-wrap: anywhere; }
+#reset-config { margin-top: 0.75rem; }
+
+footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.875rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.5rem; }
+a { color: var(--focus); text-underline-offset: 0.18em; }
+
+@media (max-width: 45rem) {
+  .workbench { grid-template-columns: minmax(0, 1fr); }
+  .diagnostics-pane { border-left: 0; border-top: 1px solid var(--line); }
+  #message .cm-editor { min-height: 8rem; }
+  .examples span { flex-basis: 100%; }
+}

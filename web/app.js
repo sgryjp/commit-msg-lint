@@ -8,6 +8,8 @@ import { createConfigEditor } from './config-editor.js';
 const resetConfig = document.getElementById('reset-config');
 const result = document.getElementById('result');
 const configDiagnostic = document.getElementById('config-diagnostic');
+const lintUnavailable = document.getElementById('lint-unavailable');
+const diagnosticsHelp = document.getElementById('diagnostics-help');
 
 await init();
 const defaults = defaultConfig();
@@ -61,10 +63,19 @@ const config = createConfigEditor(
   defaults,
   scheduleRender,
 );
+const initialMessage = `feat(auth)!: require MFA for password sign-ins
+
+Reused passwords put accounts at risk after breaches on other sites.
+Verify a one-time code before issuing a session.
+
+BREAKING CHANGE: Users must enroll an authenticator app to sign in.
+Signed-off-by: sgryjp@gmail.com
+Assisted-by: Pi/gpt-6.2-sol`;
+
 const editor = new EditorView({
   parent: document.getElementById('message'),
   state: EditorState.create({
-    doc: 'feat: add parser',
+    doc: initialMessage,
     extensions: [
       solarizedLight,
       lineNumbers(),
@@ -82,12 +93,14 @@ const editor = new EditorView({
 function render() {
   result.replaceChildren();
   configDiagnostic.replaceChildren();
+  let unavailable = '';
   let diagnostics = [];
   try {
     const configText = config.getText();
     const response = JSON.parse(lint(editor.state.doc.toString(), configText));
     diagnostics = response.diagnostics;
     if (response.configDiagnostic) {
+      unavailable = 'Fix the error under Configuration to resume checking.';
       const { message, from, to } = response.configDiagnostic;
       configDiagnostic.textContent = message;
       if (
@@ -117,8 +130,13 @@ function render() {
       const li = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = d.severity;
-      button.textContent = `${d.line}: ${d.severity}[${d.rule}] ${d.message}`;
+      const label = document.createElement('span');
+      label.className = `diagnostic-label ${d.severity}`;
+      const location = document.createElement('span');
+      location.className = 'location';
+      location.textContent = `Line ${d.line}`;
+      label.append(location, ` ${d.severity}[${d.rule}]`);
+      button.append(label, d.message);
       button.addEventListener('click', () => {
         editor.dispatch({
           selection: { anchor: d.from, head: d.to },
@@ -135,6 +153,10 @@ function render() {
     li.textContent = String(e);
     result.append(li);
   }
+  if (lintUnavailable.textContent !== unavailable) {
+    lintUnavailable.textContent = unavailable;
+  }
+  diagnosticsHelp.hidden = diagnostics.length === 0;
   editor.dispatch(
     setDiagnostics(
       editor.state,
@@ -152,3 +174,29 @@ resetConfig.addEventListener('click', () => {
   config.replaceText(defaults);
 });
 render();
+
+for (const [id, message] of [
+  ['period-example', initialMessage.replace('\n', '.\n')],
+  [
+    'width-example',
+    `feat(auth)!: パスワードでのログインに多要素認証を必須にする
+
+他サイトで流出したパスワードの使い回しは、乗っ取りにつながる。
+セッションを発行する前にワンタイムコードを検証する。
+
+BREAKING CHANGE: パスワードでのログインには認証アプリの登録が必要。
+Signed-off-by: sgryjp@gmail.com
+Assisted-by: Pi/gpt-6.2-sol`,
+  ],
+]) {
+  const button = document.getElementById(id);
+  button.disabled = false;
+  button.addEventListener('click', () => {
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: message },
+      selection: { anchor: message.length },
+      scrollIntoView: true,
+    });
+    editor.focus();
+  });
+}

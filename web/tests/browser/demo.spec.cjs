@@ -1,5 +1,75 @@
 const { test, expect } = require('@playwright/test');
 
+async function openConfiguration(page) {
+  await page.locator('#configuration summary').click();
+}
+
+test('removing the flagged period restores the initial message without diagnostics', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const editor = page.getByRole('textbox', { name: 'Commit message' });
+  const results = page.locator('#result');
+  await expect(results).toHaveText('No problems found.');
+  const lines = editor.locator('.cm-line');
+  const initialLines = await lines.allTextContents();
+  await page.getByRole('button', { name: 'Trailing period' }).click();
+  await expect(lines).toHaveText([
+    `${initialLines[0]}.`,
+    ...initialLines.slice(1),
+  ]);
+  await expect(editor).toBeFocused();
+  await results
+    .getByRole('button', { name: /error\[subject-full-stop\]/ })
+    .click();
+  await expect(editor).toBeFocused();
+  expect(await page.evaluate(() => getSelection().toString())).toBe('.');
+  await editor.press('Backspace');
+  await expect(lines).toHaveText(initialLines);
+  await expect(results).toHaveText('No problems found.');
+});
+
+test('the wide characters example warns about the header display width', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Wide characters' }).click();
+  await expect(page.locator('#result')).toContainText(
+    'warning[header-max-width]',
+  );
+});
+
+test('configuration starts closed, stays open during lint and reset, and closes on reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const section = page.locator('#configuration');
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  await expect(section).not.toHaveAttribute('open');
+  await expect(config).toBeHidden();
+  await openConfiguration(page);
+  await config.fill('{');
+  await expect(page.locator('#lint-unavailable')).toContainText(
+    'Fix the error under Configuration',
+  );
+  await page
+    .getByRole('textbox', { name: 'Commit message' })
+    .fill('feat: add parser.');
+  await expect(config).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Reset configuration to defaults' })
+    .click();
+  await expect(config).toBeVisible();
+  await expect(page.locator('#lint-unavailable')).toBeEmpty();
+  await expect(page.locator('#result')).toContainText(
+    'error[subject-full-stop]',
+  );
+  await page.reload();
+  await expect(section).not.toHaveAttribute('open');
+});
+
 test('uses Solarized Light for the commit message editor and gutters', async ({
   page,
 }) => {
@@ -22,6 +92,7 @@ test('configuration uses default appearance, JSONC highlighting, line numbers an
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
   });
@@ -64,6 +135,7 @@ test('configuration remains unavailable until initialization completes', async (
   });
   const loading = page.goto('/', { waitUntil: 'commit' });
   await requestStarted;
+  await openConfiguration(page);
   await expect(
     page.getByRole('button', { name: 'Reset configuration to defaults' }),
   ).toBeDisabled();
@@ -121,6 +193,7 @@ test('overlapping errors and warnings remain available through keyboard diagnost
     'Lint panel shortcut does not open on Linux',
   );
   await page.goto('/');
+  await openConfiguration(page);
   const editor = page.getByRole('textbox', { name: 'Commit message' });
   await page
     .getByRole('textbox', { name: 'Configuration (JSONC, optional)' })
@@ -171,6 +244,7 @@ test('point diagnostics and list navigation identify insertion positions', async
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const editor = page.getByRole('textbox', { name: 'Commit message' });
   await page
     .getByRole('textbox', { name: 'Configuration (JSONC, optional)' })
@@ -268,6 +342,7 @@ test('keyboard navigation selects the invalid configuration value after Unicode'
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
   });
@@ -289,6 +364,7 @@ for (const position of ['top', 'bottom', 'wrapped']) {
     page,
   }) => {
     await page.goto('/');
+    await openConfiguration(page);
     if (position === 'wrapped') {
       await page.addStyleTag({ content: '#config { width: 124px; }' });
     }
@@ -338,6 +414,7 @@ test('configuration jump selects a long wrapped diagnostic and reveals its start
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   await page.addStyleTag({ content: '#config { width: 200px; }' });
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
@@ -369,6 +446,7 @@ test('location columns count Unicode characters before the selected value', asyn
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
   });
@@ -387,6 +465,7 @@ test('syntax error navigation follows normalized CRLF and selects the offending 
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
   });
@@ -403,6 +482,7 @@ test('an end-of-input diagnostic moves the caret without selecting text', async 
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
   });
@@ -426,6 +506,7 @@ test('an end-of-input jump reveals the caret after many lines', async ({
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
   });
@@ -475,6 +556,7 @@ test('a configuration diagnostic without a location remains readable', async ({
     }),
   );
   await page.goto('/');
+  await openConfiguration(page);
   await expect(page.locator('#config-diagnostic')).toHaveText(
     'Configuration problem',
   );
@@ -488,6 +570,7 @@ test('rejecting configuration removes point diagnostics from the message editor'
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   await page.getByRole('textbox', { name: 'Commit message' }).fill('');
   await expect(page.locator('.cm-lintPoint-error')).toHaveCount(1);
   await page
@@ -504,6 +587,7 @@ test('reset recovers from invalid configuration without changing the commit mess
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const editor = page.getByRole('textbox', { name: 'Commit message' });
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
@@ -546,6 +630,7 @@ test('undoing and redoing reset restores configuration and reruns validation', a
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const message = page.getByRole('textbox', { name: 'Commit message' });
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
@@ -577,6 +662,7 @@ test('undo reset restores a valid customization and its lint results', async ({
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const message = page.getByRole('textbox', { name: 'Commit message' });
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
@@ -600,6 +686,7 @@ test('blank and whitespace use defaults, while JSONC comments and trailing comma
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const editor = page.getByRole('textbox', { name: 'Commit message' });
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',
@@ -624,6 +711,7 @@ test('configuration errors clear marks and reset preserves the message', async (
   page,
 }) => {
   await page.goto('/');
+  await openConfiguration(page);
   const editor = page.getByRole('textbox', { name: 'Commit message' });
   const config = page.getByRole('textbox', {
     name: 'Configuration (JSONC, optional)',

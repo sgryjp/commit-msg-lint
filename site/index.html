@@ -4,37 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>commit-msg-lint demo</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
-  #message, #config { border: 1px solid #767676; }
-  #message .cm-editor { min-height: 10rem; }
-  #config .cm-editor { height: 14rem; }
-  #result button { text-align: left; font: inherit; color: inherit; }
-  #config-diagnostic button { margin-left: 0.5em; font: inherit; }
-  .error { color: #b00020; }
-  .warning { color: #9a6700; }
-</style>
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<h1>commit-msg-lint</h1>
-<p>Everything runs in your browser; nothing is sent to a server.</p>
-<p>
-  <a href="https://github.com/sgryjp/commit-msg-lint#readme">README</a> ·
-  <a href="https://github.com/sgryjp/commit-msg-lint/blob/main/docs/references/configuration.md">Configuration reference</a> ·
-  <a href="https://github.com/sgryjp/commit-msg-lint/blob/main/docs/references/lint-rules.md">Lint rules reference</a>
-</p>
-<h2 id="message-label">Commit message</h2>
-<div id="message"></div>
-<p>Open the editor diagnostics panel with Ctrl-Shift-M (Cmd-Shift-M on macOS).</p>
-<h2 id="config-label">Configuration (JSONC, optional)</h2>
-<p>Defaults are shown below. Leave this empty to use the default configuration.
-  By default, recognized merge, revert, and autosquash messages are skipped by all checks, including
-  width checks. Edit <code>ignore</code> below to change which messages are skipped.</p>
-<div id="config"></div>
-<div id="config-diagnostic" class="error" role="status" aria-live="polite"></div>
-<p><button id="reset-config" type="button" disabled>Reset configuration to defaults</button></p>
-<h2>Diagnostics</h2>
-<ul id="result"></ul>
+<header class="intro">
+  <h1>commit-msg-lint</h1>
+  <p>Edit a commit message to see what the linter flags.</p>
+</header>
+<main>
+  <div class="workbench">
+    <section class="message-pane" aria-labelledby="message-label">
+      <h2 id="message-label">Commit message</h2>
+      <div id="message"></div>
+      <div class="examples" role="group" aria-label="Examples">
+        <span>Try an example</span>
+        <button id="period-example" type="button" disabled>Trailing period</button>
+        <button id="width-example" type="button" disabled>Wide characters</button>
+      </div>
+    </section>
+    <section class="diagnostics-pane" aria-labelledby="diagnostics-label">
+      <h2 id="diagnostics-label">Diagnostics</h2>
+      <ul id="result" role="list"></ul>
+      <p id="lint-unavailable" role="status"></p>
+      <p id="diagnostics-help" class="hint" hidden>Select a diagnostic to jump to its location.</p>
+    </section>
+  </div>
+  <p class="hint shortcut">In the editor, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>
+    (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> on macOS) opens its diagnostics panel.</p>
+  <details id="configuration">
+    <summary><span id="config-label">Configuration (JSONC, optional)</span></summary>
+    <div class="config-content">
+      <p>Leave the configuration empty to use the defaults. By default, recognized merge, revert,
+        and autosquash messages are skipped by all checks. Edit <code>ignore</code> to change which messages are skipped.</p>
+      <div id="config"></div>
+      <div id="config-diagnostic" class="error" role="status" aria-live="polite"></div>
+      <button id="reset-config" type="button" disabled>Reset configuration to defaults</button>
+    </div>
+  </details>
+</main>
+<footer>
+  <p>Runs in your browser. Your message and configuration aren’t sent anywhere.</p>
+  <nav aria-label="Documentation">
+    <a href="https://github.com/sgryjp/commit-msg-lint#readme">README</a>
+    <a href="https://github.com/sgryjp/commit-msg-lint/blob/main/docs/references/configuration.md">Configuration reference</a>
+    <a href="https://github.com/sgryjp/commit-msg-lint/blob/main/docs/references/lint-rules.md">Lint rules reference</a>
+  </nav>
+</footer>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
