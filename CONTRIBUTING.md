@@ -6,7 +6,7 @@ For agent-specific workflows, see [AGENTS.md](AGENTS.md), which is the authorita
 ## Required tools
 
 - Stable Rust toolchain, including `cargo`
-- Python 3
+- Python 3.11 or later
 - pre-commit 4.4.0 or later, or a compatible current version of prek
 
 Install either pre-commit or prek as your hook runner.
@@ -158,7 +158,7 @@ pre-commit run --all-files
 prek run --all-files
 ```
 
-The Markdown hook does not modify files; the configuration schema hook may update its generated file as described above.
+The Markdown hook does not modify files; the configuration schema and Python formatting hooks may update files.
 To check or fix specific Markdown files directly, install rumdl separately:
 
 ```sh
@@ -170,6 +170,27 @@ rumdl check --fix README.md docs/references/cli.md
 The hook installs its own copy, so a separate installation is optional.
 Review the diff after fixing and address any remaining diagnostics by hand,
 preserving the Markdown structure and meaning.
+
+## Python scripts and tests
+
+The hook runner uses Ruff to lint and format Python files under `scripts/` and top-level Python files under `tests/`.
+It also runs Pyrefly against both Linux and Windows targets, independently of the host platform.
+The tool versions are pinned in `.pre-commit-config.yaml`; the hook runner installs them automatically.
+
+Run the checks with:
+
+```sh
+pre-commit run ruff-check --all-files
+pre-commit run ruff-format --all-files
+pre-commit run pyrefly-check --all-files
+# or replace pre-commit with prek
+```
+
+The formatter modifies files when needed.
+Review its changes and rerun the checks.
+The fixture-discovery check and schema synchronization tests run on Linux and Windows in CI,
+including with the minimum supported Python version.
+The pre-commit integration test runs on Linux.
 
 ## Git hooks
 

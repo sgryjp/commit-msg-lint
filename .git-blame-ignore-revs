@@ -3,3 +3,6 @@
 
 # Reformat AGENTS.md with rumdl.
 2f61b506d598112dad16101e9aa84dbaa622c7f9
+
+# Format Python scripts and tests with Ruff.
+4e736d22ce2a2358244150eb10952ba42e42c510
