@@ -9,7 +9,6 @@ import subprocess
 import uuid
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent.parent
 CASES_ROOT = ROOT / "tests" / "cases"
 LIST_COMMAND = ["test", "--locked", "--test", "fixtures", "--", "--list"]
@@ -18,8 +17,8 @@ LIST_COMMAND = ["test", "--locked", "--test", "fixtures", "--", "--list"]
 def run_cargo(*arguments: str) -> str:
     environment = os.environ.copy()
     environment["CARGO_TERM_COLOR"] = "never"
-    result = subprocess.run(
-        ["cargo", *arguments],
+    result = subprocess.run(  # noqa: S603 -- fixed argv; shell execution is not used
+        ["cargo", *arguments],  # noqa: S607 -- resolve Cargo through PATH portably
         cwd=ROOT,
         env=environment,
         capture_output=True,
@@ -31,7 +30,7 @@ def run_cargo(*arguments: str) -> str:
     output = result.stdout + result.stderr
     if result.returncode != 0:
         command = " ".join(["cargo", *arguments])
-        raise RuntimeError(
+        raise RuntimeError(  # noqa: TRY003 -- include command output for diagnosis
             f"{command} failed with status {result.returncode}:\n{output}"
         )
     return output
@@ -62,7 +61,7 @@ def main() -> None:
 
         discovered = listed_fixture_tests(run_cargo(*LIST_COMMAND), case_identifier)
         if len(discovered) != 1:
-            raise RuntimeError(
+            raise RuntimeError(  # noqa: TRY003 -- identify the discovery mismatch
                 f"expected one generated test for {case_name}, found {discovered!r}"
             )
         test_name = discovered[0]
@@ -77,8 +76,9 @@ def main() -> None:
             "--exact",
         )
         if f"test {test_name} ... ok" not in run_output:
-            raise RuntimeError(
-                f"the generated test {test_name!r} did not run successfully:\n{run_output}"
+            raise RuntimeError(  # noqa: TRY003 -- include test output for diagnosis
+                f"the generated test {test_name!r} did not run successfully:\n"
+                f"{run_output}"
             )
         print(f"Added fixture was discovered and passed as {test_name}.")
     finally:
@@ -86,8 +86,9 @@ def main() -> None:
             shutil.rmtree(case_directory)
             remaining = listed_fixture_tests(run_cargo(*LIST_COMMAND), case_identifier)
             if remaining:
-                raise RuntimeError(
-                    f"generated tests remained after removing {case_name}: {remaining!r}"
+                raise RuntimeError(  # noqa: TRY003 -- identify leftover generated tests
+                    f"generated tests remained after removing {case_name}: "
+                    f"{remaining!r}"
                 )
             print(f"Removed fixture {case_name}; Cargo no longer lists its test.")
 

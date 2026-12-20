@@ -6,7 +6,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -21,8 +20,8 @@ def main() -> int:
     # Resolve npm explicitly so Windows can find the npm.cmd launcher on PATH.
     npm = shutil.which("npm") or "npm"
     try:
-        subprocess.run(
-            [
+        subprocess.run(  # noqa: S603 -- fixed argv; shell execution is not used
+            [  # noqa: S607 -- resolve toolchain executables through PATH portably
                 "wasm-pack",
                 "build",
                 "web",
@@ -35,7 +34,9 @@ def main() -> int:
             cwd=ROOT,
             check=True,
         )
-        subprocess.run([npm, "run", "build"], cwd=ROOT, check=True)
+        subprocess.run(  # noqa: S603 -- fixed argv; shell execution is not used
+            [npm, "run", "build"], cwd=ROOT, check=True
+        )
     except subprocess.CalledProcessError as error:
         return error.returncode
     except OSError as error:

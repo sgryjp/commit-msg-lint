@@ -7,7 +7,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 HOOK_MANIFEST = ".pre-commit-hooks.yaml"
 WARNING_MESSAGE = "feat: " + "x" * 45
@@ -16,7 +15,7 @@ WARNING_MESSAGE = "feat: " + "x" * 45
 def run(
     command: list[str], cwd: Path, env: dict[str, str]
 ) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(
+    result = subprocess.run(  # noqa: S603 -- argv is passed without a shell
         command,
         cwd=cwd,
         env=env,
@@ -25,7 +24,7 @@ def run(
         text=True,
     )
     if result.returncode:
-        raise AssertionError(
+        raise AssertionError(  # noqa: TRY003 -- include command output for diagnosis
             f"command failed ({result.returncode}): {command!r}\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
@@ -42,7 +41,7 @@ def initialize_repository(path: Path, env: dict[str, str]) -> None:
 def make_hook_source(path: Path, env: dict[str, str]) -> str:
     path.mkdir()
     tracked = subprocess.run(
-        ["git", "ls-files", "-z"],
+        ["git", "ls-files", "-z"],  # noqa: S607 -- resolve Git through PATH portably
         cwd=ROOT,
         env=env,
         check=True,
@@ -72,7 +71,9 @@ def write_consumer_config(
     override_entry: bool = False,
 ) -> None:
     if strict and override_entry:
-        raise ValueError("select either strict args or a strict entry override")
+        raise ValueError(  # noqa: TRY003 -- identify the conflicting options
+            "select either strict args or a strict entry override"
+        )
     if override_entry:
         hook_config = "        entry: commit-msg-lint --strict\n"
     elif strict:
@@ -95,8 +96,8 @@ def commit_with_message(
 ) -> subprocess.CompletedProcess[str]:
     (repo / "tracked.txt").write_text(f"change {index}\n", encoding="utf-8")
     run(["git", "add", "tracked.txt"], repo, env)
-    return subprocess.run(
-        ["git", "commit", "--quiet", "-m", message],
+    return subprocess.run(  # noqa: S603 -- argv is passed without a shell
+        ["git", "commit", "--quiet", "-m", message],  # noqa: S607 -- resolve Git through PATH portably
         cwd=repo,
         env=env,
         check=False,
@@ -108,14 +109,16 @@ def commit_with_message(
 def verify_valid_commit_is_accepted(repo: Path, env: dict[str, str]) -> None:
     result = commit_with_message(repo, "feat: add hook integration", env, 1)
     if result.returncode:
-        raise AssertionError(f"valid message was rejected:\n{result.stderr}")
+        raise AssertionError(  # noqa: TRY003 -- include hook output for diagnosis
+            f"valid message was rejected:\n{result.stderr}"
+        )
 
 
 def verify_invalid_commit_is_rejected(repo: Path, env: dict[str, str]) -> None:
     result = commit_with_message(repo, "feat:subject", env, 2)
     output = result.stdout + result.stderr
     if result.returncode == 0 or "error[header-format]" not in output:
-        raise AssertionError(
+        raise AssertionError(  # noqa: TRY003 -- include hook output for diagnosis
             "invalid message was not rejected by the installed commit-msg hook:\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
@@ -125,7 +128,7 @@ def verify_warnings_pass_without_strict_mode(repo: Path, env: dict[str, str]) ->
     result = commit_with_message(repo, WARNING_MESSAGE, env, 3)
     output = result.stdout + result.stderr
     if result.returncode or "warning[header-max-width]" not in output:
-        raise AssertionError(
+        raise AssertionError(  # noqa: TRY003 -- include hook output for diagnosis
             "warning should be visible while the commit succeeds:\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
@@ -135,7 +138,7 @@ def verify_strict_mode_rejects_warnings(repo: Path, env: dict[str, str]) -> None
     result = commit_with_message(repo, WARNING_MESSAGE, env, 4)
     output = result.stdout + result.stderr
     if result.returncode == 0 or "warning[header-max-width]" not in output:
-        raise AssertionError(
+        raise AssertionError(  # noqa: TRY003 -- include hook output for diagnosis
             "strict args did not reject a warning:\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
@@ -147,7 +150,7 @@ def verify_strict_entry_override_rejects_warnings(
     result = commit_with_message(repo, WARNING_MESSAGE, env, 5)
     output = result.stdout + result.stderr
     if result.returncode == 0 or "warning[header-max-width]" not in output:
-        raise AssertionError(
+        raise AssertionError(  # noqa: TRY003 -- include hook output for diagnosis
             "strict entry override did not reject a warning:\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
@@ -156,7 +159,7 @@ def verify_strict_entry_override_rejects_warnings(
 def main() -> None:
     pre_commit = shutil.which("pre-commit")
     if pre_commit is None:
-        raise SystemExit(
+        raise SystemExit(  # noqa: TRY003 -- provide actionable setup instructions
             "pre-commit is required; install it with `python -m pip install pre-commit`"
         )
 
