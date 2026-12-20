@@ -29,6 +29,39 @@ test('removing the flagged period restores the initial message without diagnosti
   await expect(results).toHaveText('No problems found.');
 });
 
+for (const [name, width] of [
+  ['desktop', 1280],
+  ['mobile', 375],
+]) {
+  test(`keyboard users can try an example and navigate to its diagnostic on ${name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const editor = page.getByRole('textbox', { name: 'Commit message' });
+    const example = page.getByRole('button', { name: 'Trailing period' });
+    const diagnostic = page.getByRole('button', {
+      name: /error\[subject-full-stop\]/,
+    });
+    await editor.focus();
+    await editor.press('Tab');
+    await expect(example).toBeFocused();
+    await example.press('Enter');
+    await expect(editor).toBeFocused();
+    await expect(diagnostic).toBeVisible();
+    await expect(diagnostic).toHaveAccessibleName(
+      /Line 1 error\[subject-full-stop\] .+/,
+    );
+    await editor.press('Tab');
+    await example.press('Tab');
+    await page.getByRole('button', { name: 'Wide characters' }).press('Tab');
+    await expect(diagnostic).toBeFocused();
+    await diagnostic.press('Enter');
+    await expect(editor).toBeFocused();
+    expect(await page.evaluate(() => getSelection().toString())).toBe('.');
+  });
+}
+
 test('the wide characters example warns about the header display width', async ({
   page,
 }) => {
@@ -68,6 +101,52 @@ test('configuration starts closed, stays open during lint and reset, and closes 
   );
   await page.reload();
   await expect(section).not.toHaveAttribute('open');
+});
+
+test('collapsed invalid configuration can be reopened with the keyboard and reset', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const section = page.locator('#configuration');
+  const summary = section.locator('summary');
+  const config = page.getByRole('textbox', {
+    name: 'Configuration (JSONC, optional)',
+  });
+  const status = page.locator('#lint-unavailable');
+  const recovery = page.getByRole('button', { name: 'Go to configuration' });
+  await expect(recovery).toBeHidden();
+  await summary.focus();
+  await summary.press('Enter');
+  await config.fill('{');
+  await expect(status).toHaveAttribute('role', 'status');
+  await expect(status).toContainText('Fix the error under Configuration');
+  await expect(config).toHaveAttribute('aria-describedby', 'config-diagnostic');
+  await expect(page.locator('#config-diagnostic')).toContainText(
+    'Unterminated object',
+  );
+  await summary.focus();
+  await summary.press('Enter');
+  await expect(section).not.toHaveAttribute('open');
+  await page
+    .getByRole('textbox', { name: 'Commit message' })
+    .fill('feat: changed');
+  await expect(section).not.toHaveAttribute('open');
+  await expect(status).toBeVisible();
+  await summary.focus();
+  await summary.press('Shift+Tab');
+  await expect(recovery).toBeFocused();
+  await recovery.press('Enter');
+  await expect(section).toHaveAttribute('open');
+  await expect(summary).toBeFocused();
+  await expect(page.locator('#config-diagnostic')).toBeVisible();
+  await summary.press('Tab');
+  await expect(config).toBeFocused();
+  await page
+    .getByRole('button', { name: 'Reset configuration to defaults' })
+    .click();
+  await expect(recovery).toBeHidden();
+  await expect(status).toBeEmpty();
+  await expect(section).toHaveAttribute('open');
 });
 
 test('uses Solarized Light for the commit message editor and gutters', async ({
@@ -182,7 +261,9 @@ test('marks an invalid type and retains its diagnostic in the list', async ({
   await expect(
     page.getByRole('button', { name: /error\[type-enum\]/ }),
   ).toBeVisible();
-  await expect(page.locator('.cm-lintRange-error')).toHaveText('unknown');
+  const wave = page.locator('.cm-lintRange-error');
+  await expect(wave).toHaveText('unknown');
+  await expect(wave).not.toHaveCSS('background-image', 'none');
 });
 
 test('overlapping errors and warnings remain available through keyboard diagnostics', async ({
@@ -556,7 +637,9 @@ test('a configuration diagnostic without a location remains readable', async ({
     }),
   );
   await page.goto('/');
-  await openConfiguration(page);
+  const summary = page.locator('#configuration summary');
+  await page.getByRole('button', { name: 'Go to configuration' }).click();
+  await expect(summary).toBeFocused();
   await expect(page.locator('#config-diagnostic')).toHaveText(
     'Configuration problem',
   );
@@ -726,6 +809,9 @@ test('configuration errors clear marks and reset preserves the message', async (
   await expect(page.locator('.cm-lintRange')).toHaveCount(0);
   await config.fill('{"version":1,"conventional":{"types":["unknown"]}}');
   await expect(page.locator('#config-diagnostic')).toBeEmpty();
+  await expect(
+    page.getByRole('button', { name: 'Go to configuration' }),
+  ).toBeHidden();
   await expect(page.locator('#result')).toContainText('No problems found.');
   await page
     .getByRole('button', { name: 'Reset configuration to defaults' })

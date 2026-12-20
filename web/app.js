@@ -9,6 +9,8 @@ const resetConfig = document.getElementById('reset-config');
 const result = document.getElementById('result');
 const configDiagnostic = document.getElementById('config-diagnostic');
 const lintUnavailable = document.getElementById('lint-unavailable');
+const showConfiguration = document.getElementById('show-configuration');
+const configuration = document.getElementById('configuration');
 const diagnosticsHelp = document.getElementById('diagnostics-help');
 
 await init();
@@ -93,14 +95,15 @@ const editor = new EditorView({
 function render() {
   result.replaceChildren();
   configDiagnostic.replaceChildren();
-  let unavailable = '';
+  let unavailableMessage = '';
   let diagnostics = [];
   try {
     const configText = config.getText();
     const response = JSON.parse(lint(editor.state.doc.toString(), configText));
     diagnostics = response.diagnostics;
     if (response.configDiagnostic) {
-      unavailable = 'Fix the error under Configuration to resume checking.';
+      unavailableMessage =
+        'Fix the error under Configuration to resume checking.';
       const { message, from, to } = response.configDiagnostic;
       configDiagnostic.textContent = message;
       if (
@@ -153,9 +156,10 @@ function render() {
     li.textContent = String(e);
     result.append(li);
   }
-  if (lintUnavailable.textContent !== unavailable) {
-    lintUnavailable.textContent = unavailable;
+  if (lintUnavailable.textContent !== unavailableMessage) {
+    lintUnavailable.textContent = unavailableMessage;
   }
+  showConfiguration.hidden = !unavailableMessage;
   diagnosticsHelp.hidden = diagnostics.length === 0;
   editor.dispatch(
     setDiagnostics(
@@ -170,6 +174,10 @@ function render() {
   );
 }
 
+showConfiguration.addEventListener('click', () => {
+  configuration.open = true;
+  configuration.querySelector('summary').focus();
+});
 resetConfig.addEventListener('click', () => {
   config.replaceText(defaults);
 });
