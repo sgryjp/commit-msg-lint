@@ -3,13 +3,11 @@
 
 from __future__ import annotations
 
-import os
 import stat
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = Path("site/commit-msg-lint.schema.json")
@@ -24,22 +22,22 @@ GENERATOR_COMMAND = [
 
 
 def generate_schema(root: Path) -> bytes:
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603 -- fixed argv; shell execution is not used
         GENERATOR_COMMAND, cwd=root, stdout=subprocess.PIPE, check=True
     ).stdout
 
 
 def indexed_schema(root: Path) -> bytes | None:
-    result = subprocess.run(
-        ["git", "ls-files", "-z", "--", SCHEMA_PATH.as_posix()],
+    result = subprocess.run(  # noqa: S603 -- fixed argv; shell execution is not used
+        ["git", "ls-files", "-z", "--", SCHEMA_PATH.as_posix()],  # noqa: S607 -- resolve Git through PATH portably
         cwd=root,
         stdout=subprocess.PIPE,
         check=True,
     )
     if not result.stdout:
         return None
-    return subprocess.run(
-        ["git", "cat-file", "blob", f":{SCHEMA_PATH.as_posix()}"],
+    return subprocess.run(  # noqa: S603 -- fixed argv; shell execution is not used
+        ["git", "cat-file", "blob", f":{SCHEMA_PATH.as_posix()}"],  # noqa: S607 -- resolve Git through PATH portably
         cwd=root,
         stdout=subprocess.PIPE,
         check=True,
@@ -54,8 +52,8 @@ def replace_schema(path: Path, content: bytes) -> None:
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
             temporary = Path(output.name)
             output.write(content)
-        os.chmod(temporary, mode)
-        os.replace(temporary, path)
+        temporary.chmod(mode)
+        temporary.replace(path)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -85,7 +83,8 @@ def sync_schema(root: Path) -> int:
             action = "Found an unstaged update to"
         print(
             f"{action} {SCHEMA_PATH.as_posix()}. "
-            f"Review it and stage it with git add {SCHEMA_PATH.as_posix()} before committing.",
+            f"Review it and stage it with git add {SCHEMA_PATH.as_posix()} "
+            "before committing.",
             file=sys.stderr,
         )
         return 1
