@@ -71,7 +71,7 @@ Use `cargo test --test fixtures -- --list` to inspect the discovered test names.
 A malformed fixture fails explicitly with its case name; it is never silently skipped.
 
 To verify that additions and removals trigger Cargo's incremental test regeneration, run this standalone check
-(Python 3 and Cargo are required):
+(Python 3.11 or later and Cargo are required):
 
 ```sh
 python3 scripts/check_fixture_discovery.py
@@ -81,4 +81,4 @@ On Windows, use `python scripts/check_fixture_discovery.py` instead.
 The check creates a uniquely named valid case, asks Cargo to list and run that individual generated test,
 removes only the case it created in a `finally` cleanup, and asks Cargo to confirm the test is gone.
 Run it outside another Cargo test process; it invokes Cargo itself.
-CI runs this check on Linux and Windows after `cargo test --locked`.
+CI runs this check on Linux and Windows, and also runs `cargo test --locked --workspace`.
