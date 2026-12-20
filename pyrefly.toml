@@ -1,0 +1,4 @@
+project-includes = ["scripts", "tests/*.py"]
+search-path = ["."]
+python-version = "3.11"
+skip-interpreter-query = true
