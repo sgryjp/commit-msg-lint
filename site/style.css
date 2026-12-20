@@ -5,8 +5,10 @@
   --focus: #175d83;
   --error: #b00020;
   --warning: #9a6700;
+  --surface: #fff;
+  --hover: #f0f5f5;
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
   font: 100%/1.55 system-ui, sans-serif;
 }
 
@@ -49,16 +51,17 @@ h2 { font-size: 1rem; line-height: 1.4; }
 }
 
 .examples span { color: var(--muted); }
-.examples button, #reset-config, #config-diagnostic button {
+.examples button, #reset-config, #config-diagnostic button, #show-configuration {
   border: 1px solid var(--line);
   border-radius: 0.25rem;
   padding: 0.25rem 0.625rem;
-  background: #fff;
+  background: var(--surface);
 }
+#show-configuration { margin: 0 1rem 0.75rem; }
 
 button { color: inherit; font: inherit; cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
-button:not(:disabled):hover, summary:hover { background: #f0f5f5; }
+button:not(:disabled):hover, summary:hover { background: var(--hover); }
 :where(a, button, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cm-editor.cm-focused { outline-offset: -2px; }
 
@@ -73,7 +76,7 @@ button:not(:disabled):hover, summary:hover { background: #f0f5f5; }
   text-align: left;
   overflow-wrap: anywhere;
 }
-#result button:hover { background: #f0f5f5; }
+#result button:hover { background: var(--hover); }
 #result button:focus-visible { outline-offset: -2px; }
 .diagnostic-label { display: block; margin-bottom: 0.25rem; font-size: 0.8125rem; }
 .diagnostic-label .location { color: var(--muted); margin-right: 0.75rem; }
