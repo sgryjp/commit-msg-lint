@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - Show configuration diagnostics in the Web demo, with navigation to the relevant setting when available.
@@ -81,7 +83,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CLI, library, and Web demo share the same linting and configuration behavior;
   the CLI applies Git message filtering before linting by default.
 
-[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.3...0.1.0
 [0.0.3]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.2...0.0.3
 [0.0.2]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.1...0.0.2
