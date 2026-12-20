@@ -13,7 +13,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = Path("site/commit-msg-lint.schema.json")
-GENERATOR_COMMAND = ["cargo", "run", "--quiet", "--locked", "--", "--print-config-schema"]
+GENERATOR_COMMAND = [
+    "cargo",
+    "run",
+    "--quiet",
+    "--locked",
+    "--",
+    "--print-config-schema",
+]
 
 
 def generate_schema(root: Path) -> bytes:
@@ -64,7 +71,9 @@ def sync_schema(root: Path) -> int:
         if changed:
             replace_schema(path, generated)
     except (OSError, subprocess.CalledProcessError) as error:
-        print(f"Could not synchronize the configuration schema: {error}", file=sys.stderr)
+        print(
+            f"Could not synchronize the configuration schema: {error}", file=sys.stderr
+        )
         return 1
 
     if changed or indexed != generated:
