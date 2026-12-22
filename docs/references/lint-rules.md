@@ -23,7 +23,7 @@ Use an object named for the rule ID inside `rules` to override a built-in rule:
 - `severity` is either `"warning"` or `"error"`.
   Warnings normally leave the exit code at `0`; errors result in exit code `1`.
   With `--strict`, warnings also result in exit code `1` without changing their reported severity.
-- `thresholds` is supported only by `header-max-width`, `body-max-width`, and `footer-max-width`;
+- `thresholds` is supported only by `header-max-width`, `body-max-width`, and `trailer-max-width`;
   see [width thresholds](#width-thresholds).
 
 Unspecified rule settings retain their defaults.
@@ -59,7 +59,7 @@ When multiple thresholds are exceeded,
 the rule reports one diagnostic using the severity of the highest exceeded threshold.
 
 `header-max-width` must use `thresholds` to change severity; it does not accept a rule-level `severity`.
-`body-max-width` and `footer-max-width` also accept a rule-level `severity`,
+`body-max-width` and `trailer-max-width` also accept a rule-level `severity`,
 which changes the severity of their default thresholds.
 A rule object cannot specify both `severity` and `thresholds`.
 Other rules do not accept `thresholds`.
@@ -131,15 +131,19 @@ See [Sections and separators](message-format.md#sections-and-separators) for det
 ### `body-max-width`
 
 - **Default:** enabled; error above 72 display columns
-- **Checks:** Width of each body line in display columns.
+- **Checks:** Width of each body line in display columns,
+  including recognized breaking-change footer tokens and their explanation lines.
 
 See [Width thresholds](#width-thresholds) for configuration.
 See [Display width and diagnostics](message-format.md#display-width-and-diagnostics) for measurement.
 
-### `footer-max-width`
+### `trailer-max-width`
 
-- **Default:** enabled; error above 72 display columns
-- **Checks:** Width of each footer line in display columns.
+- **Default:** enabled; warning above 100 display columns
+- **Checks:** Width of each physical line owned by a recognized ordinary trailer, including its continuation lines.
+
+Breaking-change footer tokens and their explanation lines use `body-max-width` instead.
+Recognized cherry-pick markers and their owned continuation lines are exempt from width checks.
 
 See [Width thresholds](#width-thresholds) for configuration.
 See [Display width and diagnostics](message-format.md#display-width-and-diagnostics) for measurement.

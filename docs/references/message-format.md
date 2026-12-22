@@ -123,7 +123,9 @@ Other lines are unconsumed prose; scanning resumes after them.
 The form `Refs #123` is not an ordinary trailer;
 see [Git and Conventional Commits compatibility](#git-and-conventional-commits-compatibility).
 A line beginning with `(cherry picked from commit ` is not a trailer, but, as in Git,
-it counts as a known start for recognizing a mixed paragraph and is checked only for footer width.
+it counts as a known start for recognizing a mixed paragraph.
+A recognized cherry-pick marker and any continuation lines it owns are exempt from width checks;
+independent whitespace and control-character rules still apply.
 
 The paragraph is recognized if all its lines are trailer starts or continuations,
 or if at least one start has a known key and starts make up at least 25% of starts plus unconsumed lines.
@@ -147,7 +149,7 @@ or cherry-pick line causes a `section-separator` diagnostic on that line, even i
 Adjacent recognized footer items, general footer values, and breaking-change explanations do not.
 In a rejected paragraph, lines may still be recognized by the separate breaking-change footer pass.
 Adding an anchor can therefore reclassify a mixed paragraph,
-changing body or footer width diagnostics and exposing separator, trailer format, value, or key diagnostics.
+changing body or trailer width diagnostics and exposing separator, trailer format, value, or key diagnostics.
 Disabling a policy rule does not remove its configured anchors or reverse that classification.
 `trailer-format` checks recognized starts for a colon followed by a space or an empty value; for example,
 `Refs:value` and `Refs : value` have invalid separators.
@@ -171,8 +173,9 @@ or hyphens with `: ` or ` #` can start the sequence or delimit a subsequent entr
 For example, `Refs #42` can precede a breaking-change footer.
 Once recognized, a general footer value continues without indentation, including across blank lines,
 until another valid general token, a recognizable breaking-change footer, or an ordinary trailer ownership boundary.
-This allows multiline values but can also interpret later prose as part of the value;
-the general footer pass does not change its width classification.
+This allows multiline values but can also interpret later prose as part of the value.
+Unless another recognized structure owns a line,
+general footer tokens and values remain unconsumed prose and use `body-max-width`.
 A bare phrase, `BREAKING CHANGE #123`, or a case variant is not a breaking-change marker.
 A lowercase hyphenated variant with a valid general separator can still delimit an explanation.
 
@@ -221,7 +224,8 @@ The linter also reports an empty recognized trailer value by default; Git's pars
 
 The cherry-pick line `(cherry picked from commit ` is not a difference:
 Git also treats it as an anchor without making it a trailer.
-Here it is checked for footer width, not ordinary trailer format or value rules.
+A recognized cherry-pick marker and its owned continuation lines are exempt from width checks,
+but remain subject to independent whitespace and control-character rules.
 Likewise, `Refs #123` is not an ordinary Git trailer by default; its non-recognition is not a difference from Git.
 
 ### Conventional Commits footer syntax
@@ -232,7 +236,7 @@ Thus `Refs #123` (and forms such as `Key #value`) can be Conventional Commits fo
 though Git does not recognize them as trailers with its default separator.
 This linter does not treat the ` #` form as an ordinary trailer.
 A general footer token can establish a boundary for breaking-change footer recognition,
-but does not by itself change width classification or receive footer diagnostics.
+but does not by itself change width classification; unconsumed lines remain subject to `body-max-width`.
 
 By contrast, `Refs: #123` uses a colon and can be recognized as an ordinary trailer
 when its paragraph meets the linter's recognition heuristic.
@@ -259,12 +263,14 @@ For example, `あ` is two columns.
 Ambiguous-width characters use one column by default; configuration can select the CJK calculation instead.
 Actual terminal rendering can differ.
 
-By default, header width above 50 columns is a warning and above 72 is an error;
-body and footer lines above 72 columns are errors.
+By default, header width above 50 columns is a warning and above 72 is an error; body lines,
+including breaking-change footer tokens and their explanations, above 72 columns are errors.
+Recognized ordinary trailer lines warn above 100 display columns.
 A width equal to a limit is allowed.
 Each width rule reports at most one diagnostic per line, using the severity of the highest exceeded threshold.
-Footer width applies to recognized ordinary trailer lines and breaking-change footer tokens and explanations;
-body width applies to unconsumed prose.
+`trailer-max-width` applies to recognized ordinary trailer lines, including continuations;
+`body-max-width` applies to unconsumed prose and recognized breaking-change footer lines.
+Recognized cherry-pick markers and their owned continuation lines receive no width diagnostics.
 Ordinary trailer ownership takes precedence.
 See the [Lint rules reference](lint-rules.md) for threshold overrides and the other rule defaults.
 

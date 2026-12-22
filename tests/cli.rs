@@ -1740,6 +1740,19 @@ fn standard_input_and_strict_exit_codes_match_severity() {
 }
 
 #[test]
+fn default_trailer_width_warning_succeeds_normally_and_fails_strictly() {
+    let dir = TestDir::new();
+    let message = format!("feat: change\n\nRefs: {}\n", "x".repeat(95));
+    let expected = "<stdin>:3: warning[trailer-max-width] display width 101 exceeds 100\n";
+    for (args, code) in [(&[][..], 0), (&["--strict"][..], 1)] {
+        let output = dir.command(args, message.as_bytes());
+        assert_eq!(output.status.code(), Some(code), "{}", stderr(&output));
+        assert_eq!(stderr(&output), expected);
+        assert!(output.stdout.is_empty());
+    }
+}
+
+#[test]
 fn long_options_accept_equals_syntax() {
     let dir = TestDir::new();
     fs::write(dir.0.join("message"), "feat: change\n").unwrap();

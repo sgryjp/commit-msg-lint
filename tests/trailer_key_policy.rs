@@ -56,7 +56,7 @@ fn configured_keys_apply_to_all_trailers_but_not_unconsumed_prose() {
     .unwrap();
     let all_trailers = format!(
         "feat: change\n\nProject-ID: {}\nTicket: 42\nExternal-Ref: 123\n",
-        "x".repeat(80)
+        "x".repeat(100)
     );
     let diagnostics = lint(&all_trailers, &config);
     let disallowed: Vec<_> = diagnostics
@@ -73,7 +73,7 @@ fn configured_keys_apply_to_all_trailers_but_not_unconsumed_prose() {
     assert!(
         diagnostics
             .iter()
-            .any(|diagnostic| diagnostic.rule == "footer-max-width" && diagnostic.line == 3)
+            .any(|diagnostic| diagnostic.rule == "trailer-max-width" && diagnostic.line == 3)
     );
     assert!(
         !diagnostics
@@ -105,7 +105,7 @@ fn configured_keys_apply_to_all_trailers_but_not_unconsumed_prose() {
     assert!(
         !diagnostics
             .iter()
-            .any(|diagnostic| diagnostic.rule == "footer-max-width" && diagnostic.line == 7)
+            .any(|diagnostic| diagnostic.rule == "trailer-max-width" && diagnostic.line == 7)
     );
 }
 
@@ -193,10 +193,10 @@ fn present_empty_value_counts_even_with_different_key_case() {
 }
 
 #[test]
-fn anchored_mixed_paragraph_retains_body_prose_and_footer_widths() {
+fn anchored_mixed_paragraph_retains_body_prose_and_trailer_widths() {
     let config = Config::parse(r#"{"version":1,"trailer":{"allowed-keys":["Ticket"]}}"#).unwrap();
     let prose = "p".repeat(80);
-    let input = format!("feat: change\n\n{prose}\nTicket: {}\n", "x".repeat(80));
+    let input = format!("feat: change\n\n{prose}\nTicket: {}\n", "x".repeat(100));
     let diagnostics = lint(&input, &config);
     assert!(
         diagnostics
@@ -206,7 +206,7 @@ fn anchored_mixed_paragraph_retains_body_prose_and_footer_widths() {
     assert!(
         diagnostics
             .iter()
-            .any(|d| d.rule == "footer-max-width" && d.line == 4)
+            .any(|d| d.rule == "trailer-max-width" && d.line == 4)
     );
 }
 

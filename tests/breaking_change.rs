@@ -249,8 +249,8 @@ fn separator_validation_is_identical_for_both_tokens() {
 }
 
 #[test]
-fn footer_and_body_widths_use_display_columns_without_duplicates() {
-    let c = Config::parse(r#"{"version":1,"rules":{"body-max-width":{"thresholds":[{"limit":4,"severity":"error"}]},"footer-max-width":{"thresholds":[{"limit":20,"severity":"warning"}]}}}"#).unwrap();
+fn breaking_change_and_body_widths_use_body_policy_without_duplicate_diagnostics() {
+    let c = Config::parse(r#"{"version":1,"rules":{"body-max-width":{"thresholds":[{"limit":4,"severity":"error"}]},"trailer-max-width":{"thresholds":[{"limit":20,"severity":"warning"}]}}}"#).unwrap();
     let input = "feat: change\n\nbody prose\n\nBREAKING CHANGE: reason\nあああああああああああ\nRefs: 12345678901234567890";
     let ds = lint(input, &c);
     let widths: Vec<_> = ds
@@ -262,9 +262,9 @@ fn footer_and_body_widths_use_display_columns_without_duplicates() {
         widths,
         vec![
             (3, "body-max-width", Severity::Error),
-            (5, "footer-max-width", Severity::Warning),
-            (6, "footer-max-width", Severity::Warning),
-            (7, "footer-max-width", Severity::Warning)
+            (5, "body-max-width", Severity::Error),
+            (6, "body-max-width", Severity::Error),
+            (7, "trailer-max-width", Severity::Warning)
         ]
     );
 }
@@ -301,7 +301,7 @@ fn general_footer_sequence_allows_header_blanks_and_adjacent_items() {
             "{input}"
         );
     }
-    let c = Config::parse(r#"{"version":1,"rules":{"body-max-width":{"thresholds":[{"limit":4,"severity":"error"}]},"footer-max-width":{"thresholds":[{"limit":100,"severity":"error"}]}}}"#).unwrap();
+    let c = Config::parse(r#"{"version":1,"rules":{"body-max-width":{"thresholds":[{"limit":4,"severity":"error"}]},"trailer-max-width":{"thresholds":[{"limit":100,"severity":"error"}]}}}"#).unwrap();
     assert_eq!(
         selected(
             "feat: change\n\n\nRefs #42\nBREAKING CHANGE: reason",
@@ -309,6 +309,6 @@ fn general_footer_sequence_allows_header_blanks_and_adjacent_items() {
             "body-max-width"
         )
         .len(),
-        1
+        2
     );
 }

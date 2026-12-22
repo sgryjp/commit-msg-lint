@@ -92,19 +92,24 @@ pub(crate) enum RuleKind {
     TrailerPolicy,
     HeaderWidth,
     LineWidth,
+    TrailerWidth,
 }
 
 impl RuleKind {
     pub(crate) fn supports_severity(self) -> bool {
         match self {
-            Self::Standard | Self::Scope | Self::TrailerPolicy | Self::LineWidth => true,
+            Self::Standard
+            | Self::Scope
+            | Self::TrailerPolicy
+            | Self::LineWidth
+            | Self::TrailerWidth => true,
             Self::HeaderWidth => false,
         }
     }
 
     pub(crate) fn supports_thresholds(self) -> bool {
         match self {
-            Self::HeaderWidth | Self::LineWidth => true,
+            Self::HeaderWidth | Self::LineWidth | Self::TrailerWidth => true,
             Self::Standard | Self::Scope | Self::TrailerPolicy => false,
         }
     }
@@ -124,6 +129,10 @@ impl RuleKind {
             Self::LineWidth => &[Threshold {
                 limit: 72,
                 severity: Severity::Error,
+            }],
+            Self::TrailerWidth => &[Threshold {
+                limit: 100,
+                severity: Severity::Warning,
             }],
             Self::Standard | Self::Scope | Self::TrailerPolicy => &[],
         }
@@ -213,7 +222,7 @@ define_rules! {
     "header-max-width" => HeaderWidth, "Checks Header width in Display Columns.";
     "section-separator" => Standard, "Checks Header, Body, and Footer blank-line boundaries.";
     "body-max-width" => LineWidth, "Checks the width of each Body line in Display Columns.";
-    "footer-max-width" => LineWidth, "Checks the width of each Footer line in Display Columns.";
+    "trailer-max-width" => TrailerWidth, "Checks the width of each Trailer line in Display Columns.";
     "trailer-format" => Standard, "Checks separators on recognized Trailer starts and breaking-change footers (BREAKING CHANGE and BREAKING-CHANGE).";
     "trailer-empty-value" => Standard, "Checks that each recognized Trailer has a nonempty value.";
     "breaking-change-marker-style" => Standard, "Checks the combination of breaking-change markers.";
@@ -337,7 +346,9 @@ pub enum BreakingChangeTokenStyle {
 pub(crate) fn default_rule_severity(id: &str) -> Severity {
     trailer_policy_metadata(id).map_or_else(
         || match id {
-            "breaking-change-marker-style" | "breaking-change-token-style" => Severity::Warning,
+            "breaking-change-marker-style"
+            | "breaking-change-token-style"
+            | "trailer-max-width" => Severity::Warning,
             _ => Severity::Error,
         },
         |policy| policy.default_severity,
@@ -901,7 +912,7 @@ mod tests {
             ("header-max-width", true, false, true),
             ("section-separator", true, true, false),
             ("body-max-width", true, true, true),
-            ("footer-max-width", true, true, true),
+            ("trailer-max-width", true, true, true),
             ("trailer-format", true, true, false),
             ("trailer-empty-value", true, true, false),
             ("breaking-change-marker-style", true, true, false),
@@ -927,6 +938,7 @@ mod tests {
                         | "trailer-key-case"
                         | "breaking-change-marker-style"
                         | "breaking-change-token-style"
+                        | "trailer-max-width"
                 ) {
                     Severity::Warning
                 } else {
@@ -945,9 +957,13 @@ mod tests {
                         severity: Severity::Error,
                     },
                 ],
-                "body-max-width" | "footer-max-width" => vec![Threshold {
+                "body-max-width" => vec![Threshold {
                     limit: 72,
                     severity: Severity::Error,
+                }],
+                "trailer-max-width" => vec![Threshold {
+                    limit: 100,
+                    severity: Severity::Warning,
                 }],
                 _ => vec![],
             };

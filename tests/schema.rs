@@ -464,7 +464,7 @@ fn schema_and_parser_agree_on_structural_configuration_constraints() {
         json!({"version": 1, "conventional": {"scope-required": true}}),
         json!({"version": 1, "rules": {"scope-enum": {"enabled": false}}}),
         json!({"version": 1, "rules": {"header-max-width": {"thresholds": [{"limit": 0, "severity": "warning"}, {"limit": 80, "severity": "error"}]}}}),
-        json!({"version": 1, "rules": {"body-max-width": {"severity": "warning"}, "footer-max-width": {"thresholds": [{"limit": 72, "severity": "error"}]}}}),
+        json!({"version": 1, "rules": {"body-max-width": {"severity": "warning"}, "trailer-max-width": {"thresholds": [{"limit": 72, "severity": "error"}]}}}),
     ];
     let invalid = [
         json!({}),
@@ -491,6 +491,7 @@ fn schema_and_parser_agree_on_structural_configuration_constraints() {
         json!({"version": 1, "rules": {"scope-enum": {"enabled": true}}}),
         json!({"version": 1, "rules": null}),
         json!({"version": 1, "rules": {"unknown": {}}}),
+        json!({"version": 1, "rules": {"footer-max-width": {}}}),
         json!({"version": 1, "rules": {"type-case": null}}),
         json!({"version": 1, "rules": {"type-case": {"unknown": true}}}),
         json!({"version": 1, "rules": {"type-case": {"enabled": null}}}),
@@ -517,10 +518,38 @@ fn schema_and_parser_agree_on_structural_configuration_constraints() {
 
 #[test]
 fn every_rule_has_exactly_its_supported_properties() {
-    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    let schema = schema();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    let defaults = Config::default();
+    let printed: Value = serde_json::from_str(&Config::default_json().unwrap()).unwrap();
+    assert_eq!(
+        defaults.rules["trailer-max-width"].thresholds,
+        [commit_msg_lint::config::Threshold {
+            limit: 100,
+            severity: Severity::Warning,
+        }]
+    );
+    assert_eq!(
+        printed["rules"]["trailer-max-width"]["thresholds"],
+        json!([{"limit": 100, "severity": "warning"}])
+    );
+    assert_eq!(
+        schema["properties"]["rules"]["properties"]["trailer-max-width"]["properties"]["severity"]
+            ["default"],
+        "warning"
+    );
+    assert_eq!(
+        Config::parse(r#"{"version":1,"rules":{"footer-max-width":{}}}"#).unwrap_err(),
+        "unknown rule: footer-max-width"
+    );
+    check(
+        &validator,
+        &json!({"version":1,"rules":{"footer-max-width":{}}}),
+        false,
+    );
     for &id in RULES {
         let header_width = id == "header-max-width";
-        let line_width = ["body-max-width", "footer-max-width"].contains(&id);
+        let line_width = ["body-max-width", "trailer-max-width"].contains(&id);
         for (rule, expected) in [
             (json!({}), true),
             (json!({"enabled": false}), true),
