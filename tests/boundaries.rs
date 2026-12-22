@@ -490,43 +490,29 @@ fn disabling_a_width_rule_does_not_route_its_lines_to_the_other_rule() {
         r#"{"version":1,"rules":{"body-max-width":{"enabled":false},"trailer-max-width":{"thresholds":[{"limit":1,"severity":"warning"}]}}}"#,
     )
     .unwrap();
-    let breaking = lint(
+    let breaking: Vec<_> = lint(
         "feat: change\n\nBREAKING CHANGE: 123\n123\nRefs: 123\n",
         &body_disabled,
-    );
-    assert!(
-        breaking
-            .iter()
-            .any(|diagnostic| diagnostic.rule == "trailer-max-width" && diagnostic.line == 5),
-        "ordinary trailers still use their enabled width rule"
-    );
-    assert!(
-        breaking
-            .iter()
-            .all(|diagnostic| diagnostic.rule != "body-max-width"),
-        "breaking-change tokens and explanations do not fall back to trailer width"
-    );
+    )
+    .into_iter()
+    .filter(|diagnostic| matches!(diagnostic.rule, "body-max-width" | "trailer-max-width"))
+    .map(|diagnostic| (diagnostic.line, diagnostic.rule, diagnostic.severity))
+    .collect();
+    assert_eq!(breaking, vec![(5, "trailer-max-width", Severity::Warning)]);
 
     let trailer_disabled = Config::parse(
         r#"{"version":1,"rules":{"body-max-width":{"thresholds":[{"limit":1,"severity":"error"}]},"trailer-max-width":{"enabled":false}}}"#,
     )
     .unwrap();
-    let ordinary = lint(
+    let ordinary: Vec<_> = lint(
         "feat: change\n\nprose 123\n\nRefs: 123\n 123\n",
         &trailer_disabled,
-    );
-    assert!(
-        ordinary
-            .iter()
-            .any(|diagnostic| diagnostic.rule == "body-max-width" && diagnostic.line == 3),
-        "unconsumed prose still uses its enabled width rule"
-    );
-    assert!(
-        ordinary
-            .iter()
-            .all(|diagnostic| diagnostic.rule != "trailer-max-width"),
-        "trailer starts and continuations do not fall back to body width"
-    );
+    )
+    .into_iter()
+    .filter(|diagnostic| matches!(diagnostic.rule, "body-max-width" | "trailer-max-width"))
+    .map(|diagnostic| (diagnostic.line, diagnostic.rule, diagnostic.severity))
+    .collect();
+    assert_eq!(ordinary, vec![(3, "body-max-width", Severity::Error)]);
 }
 
 #[test]
