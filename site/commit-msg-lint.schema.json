@@ -381,7 +381,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -410,7 +410,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -443,7 +443,7 @@
             },
             "severity": {
               "default": "warning",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -464,7 +464,7 @@
             },
             "severity": {
               "default": "warning",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -495,47 +495,12 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
               ],
               "type": "string"
-            }
-          },
-          "type": "object"
-        },
-        "footer-max-width": {
-          "additionalProperties": false,
-          "description": "Checks the width of each Footer line in Display Columns.",
-          "not": {
-            "required": [
-              "severity",
-              "thresholds"
-            ]
-          },
-          "properties": {
-            "enabled": {
-              "default": true,
-              "description": "A disabled Rule produces no diagnostics.",
-              "type": "boolean"
-            },
-            "severity": {
-              "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
-              "enum": [
-                "warning",
-                "error"
-              ],
-              "type": "string"
-            },
-            "thresholds": {
-              "description": "Replaces default thresholds. Limits must increase strictly; severity must stay the same or increase from warning to error.",
-              "items": {
-                "$ref": "#/definitions/threshold"
-              },
-              "minItems": 1,
-              "type": "array"
             }
           },
           "type": "object"
@@ -551,7 +516,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -592,7 +557,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -613,7 +578,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -633,7 +598,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -653,7 +618,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -674,7 +639,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -695,7 +660,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -716,7 +681,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -737,7 +702,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -758,7 +723,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -778,7 +743,7 @@
             },
             "severity": {
               "default": "warning",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -798,7 +763,7 @@
             },
             "severity": {
               "default": "warning",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -818,12 +783,47 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
               ],
               "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "trailer-max-width": {
+          "additionalProperties": false,
+          "description": "Checks the width of each Trailer line in Display Columns.",
+          "not": {
+            "required": [
+              "severity",
+              "thresholds"
+            ]
+          },
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "A disabled Rule produces no diagnostics.",
+              "type": "boolean"
+            },
+            "severity": {
+              "default": "warning",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
+              "enum": [
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            },
+            "thresholds": {
+              "description": "Replaces default thresholds. Limits must increase strictly; severity must stay the same or increase from warning to error.",
+              "items": {
+                "$ref": "#/definitions/threshold"
+              },
+              "minItems": 1,
+              "type": "array"
             }
           },
           "type": "object"
@@ -839,7 +839,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"
@@ -860,7 +860,7 @@
             },
             "severity": {
               "default": "error",
-              "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds.",
+              "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds.",
               "enum": [
                 "warning",
                 "error"

@@ -545,7 +545,12 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
         for (index, line) in lines.iter().enumerate().skip(first) {
             let text = line.text();
             if let Some(trailer) = &trailer_lines[index] {
-                linter.width(line.number, "footer-max-width", text);
+                if !matches!(
+                    trailer,
+                    TrailerLine::CherryPick | TrailerLine::CherryPickContinuation
+                ) {
+                    linter.width(line.number, "trailer-max-width", text);
+                }
                 if let TrailerLine::Start(trailer) = trailer {
                     present_keys.push(trailer.key);
                     if let Some(allowed) = &config.trailer_allowed_keys
@@ -578,8 +583,6 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                         linter.report(line.number, "trailer-empty-value", "trailer has no value");
                     }
                 }
-            } else if recognition.breaking_lines[index] {
-                linter.width(line.number, "footer-max-width", text);
             } else {
                 linter.width(line.number, "body-max-width", text);
             }
@@ -1083,13 +1086,13 @@ mod tests {
     }
 
     #[test]
-    fn body_and_footer_have_independent_width_rules() {
+    fn body_and_trailer_width_rules_have_independent_defaults() {
         let body = format!("feat: change\n\n{}", "x".repeat(73));
         assert_eq!(rules(&body), vec![(3, "body-max-width", Severity::Error)]);
-        let footer = format!("feat: change\n\nRefs: {}", "x".repeat(68));
+        let trailer = format!("feat: change\n\nRefs: {}", "x".repeat(95));
         assert_eq!(
-            rules(&footer),
-            vec![(3, "footer-max-width", Severity::Error)]
+            rules(&trailer),
+            vec![(3, "trailer-max-width", Severity::Warning)]
         );
     }
 

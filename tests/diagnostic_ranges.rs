@@ -313,10 +313,10 @@ fn unknown_header_and_trailer_causes_mark_complete_lines() {
 }
 
 #[test]
-fn body_and_footer_widths_mark_over_limit_text_without_crlf() {
+fn body_and_trailer_widths_mark_over_limit_text_without_crlf() {
     use commit_msg_lint::config::{Severity, Threshold};
     let mut config = Config::default();
-    for rule in ["body-max-width", "footer-max-width"] {
+    for rule in ["body-max-width", "trailer-max-width"] {
         config.rules.get_mut(rule).unwrap().thresholds = vec![Threshold {
             limit: 5,
             severity: Severity::Error,
@@ -324,7 +324,7 @@ fn body_and_footer_widths_mark_over_limit_text_without_crlf() {
     }
     let input = "feat: ok\r\n\r\nabc日本\r\n\r\nRefs: 日本\r\n";
     let diagnostics = lint(input, &config);
-    for (rule, range) in [("body-max-width", 18..21), ("footer-max-width", 30..37)] {
+    for (rule, range) in [("body-max-width", 18..21), ("trailer-max-width", 30..37)] {
         assert_eq!(
             diagnostics.iter().find(|d| d.rule == rule).unwrap().range,
             range,

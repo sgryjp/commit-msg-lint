@@ -26,7 +26,7 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
                 json!({
                     "type": "string", "enum": ["warning", "error"],
                     "default": default_severity.to_string(),
-                    "description": "Diagnostic severity. For body and footer width, changes the severity of default thresholds."
+                    "description": "Diagnostic severity. For line-width rules, changes the severity of default thresholds."
                 }),
             );
         }

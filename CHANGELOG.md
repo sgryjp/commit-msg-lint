@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Replace `footer-max-width` with `trailer-max-width`.
+  Ordinary trailer overrides move to the new rule, which warns above 100 display columns by default;
+  breaking-change footers now follow `body-max-width`.
+  Recognized cherry-pick markers and their owned continuation lines are exempt from width checks.
+  Renaming a severity-only override uses the new 100-column threshold.
+  To retain the former 72-column threshold, set it explicitly with the desired severity.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

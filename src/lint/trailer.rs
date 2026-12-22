@@ -43,6 +43,7 @@ pub(super) enum TrailerLine<'a> {
     Start(Trailer<'a>),
     // Cherry-pick lines anchor mixed paragraphs but are exempt from Trailer rules.
     CherryPick,
+    CherryPickContinuation,
     Continuation,
 }
 
@@ -150,7 +151,7 @@ pub(super) fn recognize<'a>(lines: &[Line<'a>], known_keys: &[&str]) -> Option<R
                 match trailer_line {
                     TrailerLine::Start(_) => in_general_value = general_footer(text),
                     TrailerLine::CherryPick => in_general_value = false,
-                    TrailerLine::Continuation => {}
+                    TrailerLine::CherryPickContinuation | TrailerLine::Continuation => {}
                 }
                 in_sequence = true;
                 continue;
@@ -230,8 +231,10 @@ fn classify_block<'a>(
                 && let Some(TrailerLine::Start(trailer)) = &mut trailer_lines[start]
             {
                 trailer.continuation_values.push(text);
+                trailer_lines[i] = Some(TrailerLine::Continuation);
+            } else {
+                trailer_lines[i] = Some(TrailerLine::CherryPickContinuation);
             }
-            trailer_lines[i] = Some(TrailerLine::Continuation);
         } else {
             unconsumed += 1;
             continuation = Continuation::None;
@@ -368,6 +371,9 @@ mod tests {
             }))
         );
         assert_eq!(result.trailer_lines[3], Some(TrailerLine::CherryPick));
-        assert_eq!(result.trailer_lines[4], Some(TrailerLine::Continuation));
+        assert_eq!(
+            result.trailer_lines[4],
+            Some(TrailerLine::CherryPickContinuation)
+        );
     }
 }
