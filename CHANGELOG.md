@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Replace `footer-max-width` with `trailer-max-width`.
+- **Breaking:** replace `footer-max-width` with `trailer-max-width`.
   Ordinary trailer overrides move to the new rule, which warns above 100 display columns by default;
   breaking-change footers now follow `body-max-width`.
   Recognized cherry-pick markers and their owned continuation lines are exempt from width checks.
