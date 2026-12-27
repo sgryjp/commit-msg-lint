@@ -84,6 +84,22 @@ fn url_prose_does_not_own_a_mixed_block_but_adjacent_invalid_trailers_remain_rec
 }
 
 #[test]
+fn url_in_breaking_change_explanation_keeps_body_width_and_later_trailer_width() {
+    let explanation = "x".repeat(80);
+    let trailer_value = "x".repeat(101);
+    let input = format!(
+        "feat!: change\n\nBREAKING CHANGE: reason\nhttps://\n{explanation}\n\nRefs: {trailer_value}\n"
+    );
+    assert_eq!(
+        diagnostics(&input, &no_url_exemption_config()),
+        vec![
+            (5, "body-max-width", Severity::Error),
+            (7, "trailer-max-width", Severity::Warning),
+        ]
+    );
+}
+
+#[test]
 fn url_prose_remains_in_a_breaking_change_explanation_before_invalid_trailers() {
     let input = "feat: change\n\nBREAKING CHANGE:\nhttps://\nCustom:value\nSigned-off-by:name\n";
     let actual: Vec<_> = diagnostics(input, &no_url_exemption_config())
