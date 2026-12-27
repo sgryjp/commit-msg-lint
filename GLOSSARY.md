@@ -43,6 +43,10 @@ _Avoid_: footer entry
 A paragraph recognized as containing one or more trailers; unconsumed prose remains part of the body.
 _Avoid_: footer candidate
 
+**trailer start**:
+A line with the structure of the beginning of an ordinary **trailer**, whether or not its paragraph
+is recognized as a **trailer block**.
+
 **known trailer key**:
 A trailer key that can anchor recognition of a mixed trailer block. It is not necessarily required
 or permitted by a lint rule.

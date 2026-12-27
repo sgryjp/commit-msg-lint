@@ -73,7 +73,17 @@ pub(super) struct Recognition<'a> {
     pub footer_sequence_lines: Vec<bool>,
 }
 
+fn starts_with_http_url_prefix(line: &str) -> bool {
+    ["http://", "https://"].into_iter().any(|prefix| {
+        line.get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    })
+}
+
 fn trailer_start(line: &str) -> Option<Trailer<'_>> {
+    if starts_with_http_url_prefix(line) {
+        return None;
+    }
     let colon = line.find(':')?;
     let key = line[..colon].trim_end_matches([' ', '\t']);
     if !valid_trailer_key(key) || key.eq_ignore_ascii_case("BREAKING-CHANGE") {

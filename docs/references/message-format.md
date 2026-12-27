@@ -116,6 +116,8 @@ Only the last nonblank paragraph after the header is considered for ordinary tra
 A trailer start is unindented, with ASCII alphanumeric key segments joined by single hyphens, optional spaces or tabs,
 and a colon.
 Its first value may be empty.
+An unindented line beginning with the ASCII case-insensitive prefix `http://` or `https://` is not a trailer start,
+even if the URL is incomplete; `https://` is excluded, while `https: value` and `https: //example` are not.
 The exact key `BREAKING-CHANGE`, ignoring ASCII case, is reserved and is not an ordinary trailer start or anchor.
 It is not subject to ordinary trailer key or value rules.
 Immediately following lines beginning with a space, tab or carriage return (Git's `isspace`) continue that trailer.
