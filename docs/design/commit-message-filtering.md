@@ -73,6 +73,9 @@ and a missing separator before an independently recognized trailer after body pr
 Breaking-change footers are recognized separately after ordinary trailers.
 Their token and explanation lines use `body-max-width`, which errors above 72 display columns by default;
 recognized ordinary trailer lines use `trailer-max-width`, which warns above 100 display columns by default.
+Qualifying HTTP(S) identifier lines are exempt from both rules by default;
+`display-width.url-exemption` controls this exception;
+see the [message format reference](../references/message-format.md#https-identifier-width-exemption).
 Recognized cherry-pick markers and their owned continuation lines are exempt from width checks.
 Adjacent items in a footer section do not require a blank line.
 

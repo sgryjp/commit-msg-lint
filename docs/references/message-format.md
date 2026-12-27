@@ -276,6 +276,12 @@ Recognized cherry-pick markers and their owned continuation lines receive no wid
 Ordinary trailer ownership takes precedence.
 See the [Lint rules reference](lint-rules.md) for threshold overrides and the other rule defaults.
 
+Diagnostics are sorted by line number and then rule ID.
+By default, enabled non-width rules report errors, except that breaking-change marker and token style,
+and configured `trailer-key-enum` and `trailer-key-case`, report warnings.
+Warnings do not fail the CLI unless `--strict` is used; errors fail it regardless.
+See the [Lint rules reference](lint-rules.md#rule-settings) for enabling, disabling, and changing the severity of rules.
+
 ### HTTP(S) identifier width exemption
 
 The shared `display-width.url-exemption` setting controls a narrow exception for body and footer width checks:
@@ -326,9 +332,3 @@ An unusually long prefix or indentation is included in this accepted whole-line 
 Other diagnostics still examine the original line, including trailing-whitespace and trailer-key checks.
 The `none` setting disables this exception without changing rule enablement or existing width exemptions.
 It does not undo the independent HTTP(S) trailer-start correction.
-
-Diagnostics are sorted by line number and then rule ID.
-By default, enabled non-width rules report errors, except that breaking-change marker and token style,
-and configured `trailer-key-enum` and `trailer-key-case`, report warnings.
-Warnings do not fail the CLI unless `--strict` is used; errors fail it regardless.
-See the [Lint rules reference](lint-rules.md#rule-settings) for enabling, disabling, and changing the severity of rules.
