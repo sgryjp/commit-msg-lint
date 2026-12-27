@@ -1,7 +1,7 @@
 use commit_msg_lint::{
     config::{
         BreakingChangeMarkerPolicy, BreakingChangeTokenStyle, CONFIG_SCHEMA_URL, Config, RULES,
-        Severity,
+        Severity, UrlExemption,
     },
     schema::config_schema_json,
 };
@@ -20,6 +20,46 @@ fn check(validator: &jsonschema::Validator, value: &Value, expected: bool) {
         "schema: {value}: {:?}",
         validator.iter_errors(value).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn url_exemption_accepts_only_supported_strings_in_parser_and_schema() {
+    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    for (name, mode) in [
+        ("uri", UrlExemption::Uri),
+        ("iri", UrlExemption::Iri),
+        ("none", UrlExemption::None),
+    ] {
+        let value = json!({"version": 1, "display-width": {"url-exemption": name}});
+        check(&validator, &value, true);
+        assert_eq!(
+            Config::parse(&value.to_string()).unwrap().url_exemption,
+            mode
+        );
+        assert_eq!(
+            serde_json::from_value::<UrlExemption>(json!(name)).unwrap(),
+            mode
+        );
+        assert_eq!(serde_json::to_value(mode).unwrap(), json!(name));
+    }
+
+    for invalid in [
+        json!({"uri": null}),
+        json!({"iri": null}),
+        json!({"none": null}),
+        json!({"none": 123}),
+        json!({}),
+        json!(["none"]),
+        json!(null),
+        json!(123),
+        json!(true),
+        json!("URI"),
+        json!("unknown"),
+    ] {
+        let value = json!({"version": 1, "display-width": {"url-exemption": invalid}});
+        check(&validator, &value, false);
+        assert!(serde_json::from_value::<UrlExemption>(invalid.clone()).is_err());
+    }
 }
 
 #[test]

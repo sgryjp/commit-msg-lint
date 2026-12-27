@@ -305,13 +305,25 @@ impl Default for Ignore {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UrlExemption {
     #[default]
     Uri,
     Iri,
     None,
+}
+
+impl<'de> Deserialize<'de> for UrlExemption {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        match value.as_str() {
+            "uri" => Ok(Self::Uri),
+            "iri" => Ok(Self::Iri),
+            "none" => Ok(Self::None),
+            _ => Err(de::Error::unknown_variant(&value, &["uri", "iri", "none"])),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
