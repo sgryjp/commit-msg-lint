@@ -1753,6 +1753,37 @@ fn default_trailer_width_warning_succeeds_normally_and_fails_strictly() {
 }
 
 #[test]
+fn strict_mode_succeeds_when_the_default_uri_width_exemption_suppresses_a_diagnostic() {
+    let dir = TestDir::new();
+    let url = format!("https://example.com/{}", "path/".repeat(25));
+    let message = format!("feat: change\n\n{url}\n");
+    let output = dir.command(&["--strict"], message.as_bytes());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(output.stdout.is_empty() && output.stderr.is_empty());
+
+    let trailer_message = format!("feat: change\n\nRefs: {url}\n");
+    let output = dir.command(&["--strict"], trailer_message.as_bytes());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(output.stdout.is_empty() && output.stderr.is_empty());
+
+    fs::write(
+        dir.0.join("rules.jsonc"),
+        r#"{"version":1,"display-width":{"url-exemption":"none"}}"#,
+    )
+    .unwrap();
+    let output = dir.command(&["--strict", "--config", "rules.jsonc"], message.as_bytes());
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(stderr(&output).contains("body-max-width"));
+
+    let output = dir.command(
+        &["--strict", "--config", "rules.jsonc"],
+        trailer_message.as_bytes(),
+    );
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(stderr(&output).contains("trailer-max-width"));
+}
+
+#[test]
 fn long_options_accept_equals_syntax() {
     let dir = TestDir::new();
     fs::write(dir.0.join("message"), "feat: change\n").unwrap();

@@ -133,6 +133,7 @@ See [Sections and separators](message-format.md#sections-and-separators) for det
 - **Default:** enabled; error above 72 display columns
 - **Checks:** Width of each body line in display columns,
   including recognized breaking-change footer tokens and their explanation lines.
+  Qualifying HTTP(S) URI or IRI-only lines are exempt according to `display-width.url-exemption`.
 
 See [Width thresholds](#width-thresholds) for configuration.
 See [Display width and diagnostics](message-format.md#display-width-and-diagnostics) for measurement.
@@ -141,6 +142,7 @@ See [Display width and diagnostics](message-format.md#display-width-and-diagnost
 
 - **Default:** enabled; warning above 100 display columns
 - **Checks:** Width of each physical line owned by a recognized ordinary trailer, including its continuation lines.
+  Qualifying HTTP(S) URI or IRI-only lines are exempt according to `display-width.url-exemption`.
 
 Breaking-change footer tokens and their explanation lines use `body-max-width` instead.
 Recognized cherry-pick markers and their owned continuation lines are exempt from width checks.

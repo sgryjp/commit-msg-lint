@@ -76,12 +76,14 @@ test('semantic error after Unicode selects the offending value using UTF-16 coor
 });
 
 test('generated WASM applies ignore configuration and rejects invalid settings', () => {
-  assert.deepEqual(JSON.parse(wasm.defaultConfig()).ignore, {
+  const defaults = JSON.parse(wasm.defaultConfig());
+  assert.deepEqual(defaults.ignore, {
     merge: true,
     revert: true,
     autosquash: true,
     'header-patterns': [],
   });
+  assert.equal(defaults['display-width']['url-exemption'], 'uri');
   const message = `Merge branch feature\n\n${'x'.repeat(100)}`;
   assert.deepEqual(JSON.parse(wasm.lint(message, '')), {
     diagnostics: [],
@@ -98,6 +100,29 @@ test('generated WASM applies ignore configuration and rejects invalid settings',
   );
   assert.deepEqual(invalid.diagnostics, []);
   assert.ok(invalid.configDiagnostic.message);
+});
+
+test('WASM uses the shared URI, IRI, and disabled width-exemption modes', () => {
+  const uri = `feat: change\n\nhttps://example.com/a/very/long/path/that/exceeds/the/default/body/width/threshold`;
+  const iri = `feat: change\n\nhttps://example.com/${'日本語'.repeat(15)}`;
+  const uriDefault = JSON.parse(wasm.lint(uri, ''));
+  assert.equal(uriDefault.configDiagnostic, null);
+  assert.ok(!uriDefault.diagnostics.some((d) => d.rule === 'body-max-width'));
+
+  const iriDefault = JSON.parse(wasm.lint(iri, ''));
+  assert.ok(iriDefault.diagnostics.some((d) => d.rule === 'body-max-width'));
+
+  const iriMode = JSON.parse(
+    wasm.lint(iri, '{"version":1,"display-width":{"url-exemption":"iri"}}'),
+  );
+  assert.equal(iriMode.configDiagnostic, null);
+  assert.ok(!iriMode.diagnostics.some((d) => d.rule === 'body-max-width'));
+
+  const disabled = JSON.parse(
+    wasm.lint(uri, '{"version":1,"display-width":{"url-exemption":"none"}}'),
+  );
+  assert.equal(disabled.configDiagnostic, null);
+  assert.ok(disabled.diagnostics.some((d) => d.rule === 'body-max-width'));
 });
 
 test('UTF-16 ranges select intended text across Unicode and CRLF in the original input', () => {

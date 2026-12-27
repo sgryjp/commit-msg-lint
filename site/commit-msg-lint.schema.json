@@ -325,6 +325,16 @@
             2
           ],
           "type": "integer"
+        },
+        "url-exemption": {
+          "default": "uri",
+          "description": "Exempt identifier-only Body and Footer lines containing HTTP(S) URIs (uri), IRIs (iri), or neither (none) from width diagnostics.",
+          "enum": [
+            "uri",
+            "iri",
+            "none"
+          ],
+          "type": "string"
         }
       },
       "type": "object"

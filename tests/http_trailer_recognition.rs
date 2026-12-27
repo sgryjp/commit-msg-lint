@@ -5,9 +5,13 @@ use commit_msg_lint::{
 
 fn narrow_width_config() -> Config {
     Config::parse(
-        r#"{"version":1,"rules":{"body-max-width":{"thresholds":[{"limit":5,"severity":"error"}]},"trailer-max-width":{"thresholds":[{"limit":5,"severity":"warning"}]}}}"#,
+        r#"{"version":1,"display-width":{"url-exemption":"none"},"rules":{"body-max-width":{"thresholds":[{"limit":5,"severity":"error"}]},"trailer-max-width":{"thresholds":[{"limit":5,"severity":"warning"}]}}}"#,
     )
     .unwrap()
+}
+
+fn no_url_exemption_config() -> Config {
+    Config::parse(r#"{"version":1,"display-width":{"url-exemption":"none"}}"#).unwrap()
 }
 
 fn diagnostics(input: &str, config: &Config) -> Vec<(usize, &'static str, Severity)> {
@@ -69,7 +73,7 @@ fn url_prose_does_not_own_a_mixed_block_but_adjacent_invalid_trailers_remain_rec
     let url = format!("HTTPS://{}", "x".repeat(73));
     let input = format!("feat: change\n\n{url}\nCustom:value\nSigned-off-by:name\n");
     assert_eq!(
-        diagnostics(&input, &Config::default()),
+        diagnostics(&input, &no_url_exemption_config()),
         vec![
             (3, "body-max-width", Severity::Error),
             (4, "section-separator", Severity::Error),
@@ -82,7 +86,7 @@ fn url_prose_does_not_own_a_mixed_block_but_adjacent_invalid_trailers_remain_rec
 #[test]
 fn url_prose_remains_in_a_breaking_change_explanation_before_invalid_trailers() {
     let input = "feat: change\n\nBREAKING CHANGE:\nhttps://\nCustom:value\nSigned-off-by:name\n";
-    let actual: Vec<_> = diagnostics(input, &Config::default())
+    let actual: Vec<_> = diagnostics(input, &no_url_exemption_config())
         .into_iter()
         .filter(|(_, rule, _)| {
             matches!(

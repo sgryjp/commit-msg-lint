@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Exempt HTTP(S) URI-only and trailer-shaped reference lines from body and trailer width diagnostics by default.
+  Configure `display-width.url-exemption` as `iri` to include Unicode IRIs or `none` to disable this exception.
+  Header width and independent diagnostics remain unchanged.
+- Exclude unindented HTTP(S) URL starts from ordinary trailer starts, preventing spurious trailer diagnostics.
+  This can also change classification and diagnostics in mixed paragraphs.
 - **Breaking:** replace `footer-max-width` with `trailer-max-width`.
   Ordinary trailer overrides move to the new rule, which warns above 100 display columns by default;
   breaking-change footers now follow `body-max-width`.
