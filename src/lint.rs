@@ -113,21 +113,17 @@ fn is_url_exempt_line(text: &str, mode: UrlExemption) -> bool {
         .and_then(|identifier| identifier.strip_suffix('>'))
         .unwrap_or(identifier);
 
-    match mode {
-        UrlExemption::Uri => Uri::parse(identifier).is_ok_and(|uri| {
-            is_http_scheme(uri.scheme().as_str())
-                && uri
-                    .authority()
-                    .is_some_and(|authority| !authority.host().is_empty())
-        }),
-        UrlExemption::Iri => Iri::parse(identifier).is_ok_and(|iri| {
-            is_http_scheme(iri.scheme().as_str())
-                && iri
-                    .authority()
-                    .is_some_and(|authority| !authority.host().is_empty())
-        }),
-        UrlExemption::None => false,
-    }
+    let parsed = match mode {
+        UrlExemption::Uri => Uri::parse(identifier).map(Iri::from),
+        UrlExemption::Iri => Iri::parse(identifier),
+        UrlExemption::None => return false,
+    };
+    parsed.is_ok_and(|iri| {
+        is_http_scheme(iri.scheme().as_str())
+            && iri
+                .authority()
+                .is_some_and(|authority| !authority.host().is_empty())
+    })
 }
 
 fn valid_trailer_key_case(key: &str, pattern: TrailerKeyCase) -> bool {
