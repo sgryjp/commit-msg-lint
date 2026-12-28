@@ -105,7 +105,6 @@ although configuration discovery may still do so.
 This separation keeps preprocessing, parsing,
 and linting independent of Git and allows unfiltered callers to avoid prefix resolution.
 The CLI reference describes prefix lookup, errors, compatibility limits, and environment-dependent behavior.
-Prefix overrides for Git-independent preprocessing or stable agent execution remain a future consideration.
 
 ## Related files
 
@@ -121,4 +120,3 @@ Prefix overrides for Git-independent preprocessing or stable agent execution rem
 - [Default message filtering decision](../adr/0002-default-message-filtering.md)
 - [Git commit message input research](../research/2026-11-13-git-commit-message-input.md)
 - [Design principles](../design-principles.md)
-- [Future considerations](../../TODO.md)
