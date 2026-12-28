@@ -125,12 +125,18 @@ Run `commit-msg-lint --help-for-agents` or read the [agent usage guide](docs/age
 - [Agent usage](docs/agent-usage.md) and [Git hooks](docs/git-hooks.md)
 - [Glossary](GLOSSARY.md) and [decision records](docs/adr/)
 
+## Library API status
+
+This package primarily provides a CLI.
+Its Rust library API is an implementation detail and is not yet supported as a stable public API.
+It may change or be removed without notice, including in patch releases.
+This policy applies to the Rust API, not to the CLI.
+
 ## Development
 
 See [Contributing](CONTRIBUTING.md) for development and validation,
 and the [Changelog](CHANGELOG.md) for release history.
-Distribution channels, platform guarantees, and library API support remain open maintainer decisions;
-see [TODO](TODO.md).
+Distribution channels and platform guarantees remain open maintainer decisions; see [TODO](TODO.md).
 
 ## License
 
