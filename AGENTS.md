@@ -11,6 +11,13 @@
 When designing or reviewing changes,
 check them against the [design principles](docs/design-principles.md) and explain any trade-offs.
 
+## Changelog review
+
+When adding or reviewing `CHANGELOG.md` entries:
+
+- In each change-type section, place breaking changes before non-breaking changes.
+- Prefix each breaking entry with `**Breaking:**` and describe the affected behavior and any required migration action.
+
 ## Issues and pull requests
 
 Write issues and pull requests in English, including drafts.
