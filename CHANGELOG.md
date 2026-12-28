@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Publish prebuilt CLI binaries for Windows, Linux, and macOS with GitHub Releases.
+
 ### Changed
 
 - **Breaking:** building the CLI and Web demo now requires Rust 1.93 or later.

@@ -13,6 +13,22 @@ it does not send your message or configuration to a server.
 
 ## Install the CLI
 
+Starting with the next release, download a prebuilt archive from [GitHub Releases](https://github.com/sgryjp/commit-msg-lint/releases)
+for Windows x64, Linux x64 or ARM64, or macOS Intel or Apple Silicon.
+Extract it and place `commit-msg-lint` (`commit-msg-lint.exe` on Windows) on your `PATH`.
+Linux binaries require glibc compatible with Ubuntu 24.04.
+The macOS binaries are not notarized and may trigger Gatekeeper warnings.
+`SHA256SUMS` contains checksums for the release archives.
+
+The archives follow [cargo-binstall's conventions](https://github.com/cargo-bins/cargo-binstall/blob/main/SUPPORT.md#defaults).
+With cargo-binstall installed,
+Until the crate is published on crates.io, install a release with a checkout at the matching tag:
+
+```sh
+cargo binstall --manifest-path Cargo.toml --strategies crate-meta-data commit-msg-lint
+```
+
+Alternatively, build from source.
 Building the CLI requires Rust 1.93 or later, matching the default Rust version in Ubuntu 26.04 LTS.
 From a checkout with the Rust toolchain installed, build and install the CLI:
 
