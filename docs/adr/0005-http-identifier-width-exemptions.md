@@ -14,6 +14,10 @@ Do not parse Markdown or give code blocks special treatment.
 
 Default to ASCII HTTP(S) URIs, with options to accept IRIs or disable the width exception.
 An IRI may contain Unicode whitespace or adjacent text that the author did not intend as part of the identifier.
+For example, an author using a Japanese IME may accidentally enter an ideographic space
+(U+3000, called `全角空白` in Japanese) immediately after a URL.
+In IRI mode, the space and following text may be treated as part of the identifier,
+exempting an otherwise overlong line from width diagnostics.
 URI mode avoids that particular ambiguity by default;
 IRI mode preserves internationalized identifiers but accepts the ambiguity.
 Do not add a separate warning for Unicode whitespace in an IRI:
