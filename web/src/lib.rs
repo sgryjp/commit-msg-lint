@@ -56,6 +56,59 @@ mod tests {
             defaults["ignore"],
             json!({"merge": true, "revert": true, "autosquash": true, "header-patterns": []})
         );
+        assert_eq!(defaults["display-width"]["url-exemption"], "uri");
+    }
+
+    #[test]
+    fn web_lint_entrypoint_uses_the_shared_uri_iri_and_none_modes() {
+        let uri =
+            "https://example.com/a/very/long/path/that/exceeds/the/default/body/width/threshold";
+        let uri_message = format!("feat: change\n\n{uri}");
+        let default: serde_json::Value =
+            serde_json::from_str(&lint_message(&uri_message, "").unwrap()).unwrap();
+        assert_eq!(default["configDiagnostic"], serde_json::Value::Null);
+        assert!(
+            !default["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|diagnostic| diagnostic["rule"] == "body-max-width")
+        );
+
+        let disabled: serde_json::Value = serde_json::from_str(
+            &lint_message(
+                &uri_message,
+                r#"{"version":1,"display-width":{"url-exemption":"none"}}"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert!(
+            disabled["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|diagnostic| diagnostic["rule"] == "body-max-width")
+        );
+
+        let iri = format!("https://example.com/{}", "あ".repeat(40));
+        let iri_message = format!("feat: change\n\n{iri}");
+        let iri_result: serde_json::Value = serde_json::from_str(
+            &lint_message(
+                &iri_message,
+                r#"{"version":1,"display-width":{"url-exemption":"iri"}}"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(iri_result["configDiagnostic"], serde_json::Value::Null);
+        assert!(
+            !iri_result["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|diagnostic| diagnostic["rule"] == "body-max-width")
+        );
     }
 
     #[test]

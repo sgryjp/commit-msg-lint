@@ -116,6 +116,8 @@ Only the last nonblank paragraph after the header is considered for ordinary tra
 A trailer start is unindented, with ASCII alphanumeric key segments joined by single hyphens, optional spaces or tabs,
 and a colon.
 Its first value may be empty.
+An unindented line beginning with the ASCII case-insensitive prefix `http://` or `https://` is not a trailer start,
+even if the URL is incomplete; `https://` is excluded, while `https: value` and `https: //example` are not.
 The exact key `BREAKING-CHANGE`, ignoring ASCII case, is reserved and is not an ordinary trailer start or anchor.
 It is not subject to ordinary trailer key or value rules.
 Immediately following lines beginning with a space, tab or carriage return (Git's `isspace`) continue that trailer.
@@ -279,3 +281,54 @@ By default, enabled non-width rules report errors, except that breaking-change m
 and configured `trailer-key-enum` and `trailer-key-case`, report warnings.
 Warnings do not fail the CLI unless `--strict` is used; errors fail it regardless.
 See the [Lint rules reference](lint-rules.md#rule-settings) for enabling, disabling, and changing the severity of rules.
+
+### HTTP(S) identifier width exemption
+
+The shared `display-width.url-exemption` setting controls a narrow exception for body and footer width checks:
+
+- `uri` is the default.
+- `iri` accepts IRIs as well.
+- `none` disables only this width exception.
+
+The setting does not change trailer detection.
+Unindented lines beginning with an ASCII case-insensitive `http://`
+or `https://` prefix remain excluded from ordinary trailer starts, even when the width exception is disabled.
+
+The exception applies to each physical line checked by `body-max-width` or `trailer-max-width`.
+This includes trailer continuations and breaking-change explanation lines, but never the header.
+For shape recognition, only leading and trailing ASCII spaces and tabs are ignored.
+A qualifying line contains either an identifier alone or a prefix followed by an identifier.
+A prefix is a nonempty token of ASCII alphanumeric segments joined by single hyphens.
+It may be surrounded by one matching pair of square brackets.
+The prefix is immediately followed by a colon and one or more ASCII spaces.
+There can be no whitespace before the colon.
+A tab alone after the colon is not a separator.
+The prefix need not be an actual trailer or a Markdown reference.
+`[1]: <https://example.com/a/long/path>` has the shape even in ordinary prose.
+`BREAKING-CHANGE:` has the generic token shape; `BREAKING CHANGE:` is not treated specially.
+
+One matching pair of angle brackets may surround the whole identifier.
+No other wrappers are removed.
+No Markdown syntax is interpreted.
+The entire candidate must parse as a scheme-bearing URI in `uri` mode or IRI in `iri` mode.
+It must use the HTTP or HTTPS scheme (ASCII case-insensitive).
+It must contain an authority with a nonempty host.
+It may contain a fragment.
+The parser's URI/IRI syntax governs punctuation and ports.
+There is no separate numeric port-range or user-info validation.
+Percent escapes are not decoded.
+
+`uri` accepts ASCII URIs, including percent-encoded paths, but not raw Unicode characters in the identifier.
+`iri` accepts raw Unicode when valid under IRI syntax.
+A valid IRI may absorb adjacent Unicode whitespace or prose as part of the identifier.
+There is no separate warning about intent or Unicode whitespace.
+Neither mode accepts raw ASCII spaces within an identifier.
+Therefore, multiple identifiers or prose separated by ASCII spaces do not match.
+The linter does not strip punctuation to guess where an author intended an identifier to end.
+Punctuation accepted by the parser remains part of the candidate.
+
+When a line qualifies, its whole-line width diagnostic is suppressed at every threshold, including custom thresholds.
+An unusually long prefix or indentation is included in this accepted whole-line exception.
+Other diagnostics still examine the original line, including trailing-whitespace and trailer-key checks.
+The `none` setting disables this exception without changing rule enablement or existing width exemptions.
+It does not undo the independent HTTP(S) trailer-start correction.

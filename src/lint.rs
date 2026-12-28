@@ -3,8 +3,11 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+use fluent_uri::{Iri, Uri};
+
 use crate::config::{
     BreakingChangeMarkerPolicy, BreakingChangeTokenStyle, Config, Severity, TrailerKeyCase,
+    UrlExemption, valid_trailer_key,
 };
 use crate::input::{Line, filtered_lines, input_lines};
 
@@ -79,6 +82,48 @@ pub fn is_blank_line(text: &str) -> bool {
 #[doc(hidden)]
 pub fn starts_with_git_space(text: &str) -> bool {
     text.chars().next().is_some_and(is_git_space)
+}
+
+fn is_url_exemption_prefix(prefix: &str) -> bool {
+    let token = match (prefix.starts_with('['), prefix.ends_with(']')) {
+        (true, true) if prefix.len() > 2 => &prefix[1..prefix.len() - 1],
+        (false, false) => prefix,
+        _ => return false,
+    };
+    valid_trailer_key(token)
+}
+
+fn is_http_scheme(scheme: &str) -> bool {
+    scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+}
+
+fn is_url_exempt_line(text: &str, mode: UrlExemption) -> bool {
+    if mode == UrlExemption::None {
+        return false;
+    }
+    let text = text.trim_matches(|character| matches!(character, ' ' | '\t'));
+    let identifier = match text.split_once(':') {
+        Some((prefix, value)) if is_url_exemption_prefix(prefix) && value.starts_with(' ') => {
+            value.trim_start_matches(' ')
+        }
+        _ => text,
+    };
+    let identifier = identifier
+        .strip_prefix('<')
+        .and_then(|identifier| identifier.strip_suffix('>'))
+        .unwrap_or(identifier);
+
+    let parsed = match mode {
+        UrlExemption::Uri => Uri::parse(identifier).map(Iri::from),
+        UrlExemption::Iri => Iri::parse(identifier),
+        UrlExemption::None => return false,
+    };
+    parsed.is_ok_and(|iri| {
+        is_http_scheme(iri.scheme().as_str())
+            && iri
+                .authority()
+                .is_some_and(|authority| !authority.host().is_empty())
+    })
 }
 
 fn valid_trailer_key_case(key: &str, pattern: TrailerKeyCase) -> bool {
@@ -549,7 +594,9 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                     trailer,
                     TrailerLine::CherryPick | TrailerLine::CherryPickContinuation
                 ) {
-                    linter.width(line.number, "trailer-max-width", text);
+                    if !is_url_exempt_line(text, config.url_exemption) {
+                        linter.width(line.number, "trailer-max-width", text);
+                    }
                 }
                 if let TrailerLine::Start(trailer) = trailer {
                     present_keys.push(trailer.key);
@@ -583,7 +630,7 @@ fn lint_lines(lines: &[Line<'_>], config: &Config) -> Vec<Diagnostic> {
                         linter.report(line.number, "trailer-empty-value", "trailer has no value");
                     }
                 }
-            } else {
+            } else if !is_url_exempt_line(text, config.url_exemption) {
                 linter.width(line.number, "body-max-width", text);
             }
         }

@@ -87,6 +87,7 @@ Explicit `--config` bypasses configuration discovery, not necessarily the separa
   },
   "display-width": {
     "ambiguous-width": 2,
+    "url-exemption": "iri",
   },
   "trailer": {
     "additional-known-keys": ["Project-ID"],
@@ -249,10 +250,18 @@ Enabling `scope-enum` explicitly requires `allowed-scopes` to be specified, incl
 
 ## Display width settings
 
-The optional `display-width` object has one key:
+The optional `display-width` object contains:
 
 - `ambiguous-width`: Either `1` (the default) or `2`.
   This selects the normal or CJK width calculation, respectively, for characters with ambiguous display width.
+- `url-exemption`: Controls which HTTP(S) identifiers bypass body and footer width checks.
+  - `uri`: The default; accepts complete ASCII URIs.
+  - `iri`: Also accepts syntactically valid Unicode IRIs.
+  - `none`: Disables only the width exception; it does not disable either width rule.
+  - `none` does not restore recognition of unindented HTTP(S) starts as ordinary trailer starts.
+  - The exception never applies to header width, and other diagnostics inspect the original lines.
+  - See [HTTP(S) identifier width exemption](message-format.md#https-identifier-width-exemption) for the line shape
+    and parser behavior.
 
 Width rules measure display columns rather than bytes or characters.
 The implementation uses `unicode-width` 0.2.2 with Unicode 17.0.0 data.

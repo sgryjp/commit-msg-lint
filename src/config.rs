@@ -305,6 +305,27 @@ impl Default for Ignore {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UrlExemption {
+    #[default]
+    Uri,
+    Iri,
+    None,
+}
+
+impl<'de> Deserialize<'de> for UrlExemption {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        match value.as_str() {
+            "uri" => Ok(Self::Uri),
+            "iri" => Ok(Self::Iri),
+            "none" => Ok(Self::None),
+            _ => Err(de::Error::unknown_variant(&value, &["uri", "iri", "none"])),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TrailerKeyCase {
@@ -401,6 +422,7 @@ pub struct Config {
     pub types: Vec<String>,
     pub allowed_scopes: Option<Vec<String>>,
     pub ambiguous_width: usize,
+    pub url_exemption: UrlExemption,
     pub ignore: Ignore,
     pub trailer_known_keys: Vec<String>,
     pub trailer_allowed_keys: Option<Vec<String>>,
@@ -439,6 +461,7 @@ impl Default for Config {
             .collect(),
             allowed_scopes: None,
             ambiguous_width: 1,
+            url_exemption: UrlExemption::default(),
             ignore: Ignore::default(),
             trailer_known_keys: Vec::new(),
             trailer_allowed_keys: None,
@@ -532,6 +555,7 @@ struct DisplayWidth {
         skip_serializing_if = "Option::is_none"
     )]
     ambiguous_width: Option<usize>,
+    url_exemption: UrlExemption,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -605,6 +629,7 @@ impl Config {
             },
             display_width: DisplayWidth {
                 ambiguous_width: Some(config.ambiguous_width),
+                url_exemption: config.url_exemption,
             },
             ignore: config.ignore,
             trailer: TrailerConfig {
@@ -650,6 +675,7 @@ impl Config {
 
         let mut config = Self {
             ignore: raw.ignore,
+            url_exemption: raw.display_width.url_exemption,
             ..Self::default()
         };
         if let Some(index) = raw
@@ -1034,7 +1060,10 @@ mod tests {
     #[test]
     fn repository_configuration_preserves_its_allowed_types() {
         let config = Config::parse(include_str!("../commit-msg-lint.jsonc")).unwrap();
-        assert_eq!(config.types, ["chore", "docs", "feat", "refactor", "test"]);
+        assert_eq!(
+            config.types,
+            ["chore", "docs", "feat", "fix", "refactor", "test"]
+        );
     }
 
     #[test]
@@ -1124,6 +1153,7 @@ mod tests {
         assert_eq!(config.types, defaults.types);
         assert_eq!(config.allowed_scopes, defaults.allowed_scopes);
         assert_eq!(config.ambiguous_width, defaults.ambiguous_width);
+        assert_eq!(config.url_exemption, UrlExemption::Uri);
         assert_eq!(config.rules["type-case"], defaults.rules["type-case"]);
         assert_eq!(
             config.rules["header-max-width"],
@@ -1138,6 +1168,7 @@ mod tests {
             r#"{"version":1,"conventional":{"types":null}}"#,
             r#"{"version":1,"conventional":{"allowed-scopes":null}}"#,
             r#"{"version":1,"display-width":{"ambiguous-width":null}}"#,
+            r#"{"version":1,"display-width":{"url-exemption":null}}"#,
             r#"{"version":1,"rules":{"type-case":{"enabled":null}}}"#,
             r#"{"version":1,"rules":{"type-case":{"severity":null}}}"#,
             r#"{"version":1,"rules":{"header-max-width":{"thresholds":null}}}"#,
@@ -1172,6 +1203,8 @@ mod tests {
             r#"{"version":1,"rules":{"type-case":{"thresholds":[]}}}"#,
             r#"{"version":1,"rules":{"type-case":{"severity":"fatal"}}}"#,
             r#"{"version":1,"display-width":{"ambiguous-width":3}}"#,
+            r#"{"version":1,"display-width":{"url-exemption":"URI"}}"#,
+            r#"{"version":1,"display-width":{"url-exemption":"other"}}"#,
             r#"{"version":1,"conventional":{"types":[]}}"#,
             r#"{"version":1,"conventional":{"scope-required":true,"allowed-scopes":[]}}"#,
             r#"{"version":1,"rules":{"scope-enum":{"enabled":true}}}"#,

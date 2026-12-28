@@ -1,7 +1,7 @@
 use commit_msg_lint::{
     config::{
         BreakingChangeMarkerPolicy, BreakingChangeTokenStyle, CONFIG_SCHEMA_URL, Config, RULES,
-        Severity,
+        Severity, UrlExemption,
     },
     schema::config_schema_json,
 };
@@ -20,6 +20,46 @@ fn check(validator: &jsonschema::Validator, value: &Value, expected: bool) {
         "schema: {value}: {:?}",
         validator.iter_errors(value).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn url_exemption_accepts_only_supported_strings_in_parser_and_schema() {
+    let validator = jsonschema::draft7::new(&schema()).unwrap();
+    for (name, mode) in [
+        ("uri", UrlExemption::Uri),
+        ("iri", UrlExemption::Iri),
+        ("none", UrlExemption::None),
+    ] {
+        let value = json!({"version": 1, "display-width": {"url-exemption": name}});
+        check(&validator, &value, true);
+        assert_eq!(
+            Config::parse(&value.to_string()).unwrap().url_exemption,
+            mode
+        );
+        assert_eq!(
+            serde_json::from_value::<UrlExemption>(json!(name)).unwrap(),
+            mode
+        );
+        assert_eq!(serde_json::to_value(mode).unwrap(), json!(name));
+    }
+
+    for invalid in [
+        json!({"uri": null}),
+        json!({"iri": null}),
+        json!({"none": null}),
+        json!({"none": 123}),
+        json!({}),
+        json!(["none"]),
+        json!(null),
+        json!(123),
+        json!(true),
+        json!("URI"),
+        json!("unknown"),
+    ] {
+        let value = json!({"version": 1, "display-width": {"url-exemption": invalid}});
+        check(&validator, &value, false);
+        assert!(serde_json::from_value::<UrlExemption>(invalid.clone()).is_err());
+    }
 }
 
 #[test]
@@ -366,6 +406,14 @@ fn schema_is_valid_draft7_deterministic_described_and_synchronized() {
     let schema = schema();
     assert_eq!(schema["$schema"], "http://json-schema.org/draft-07/schema#");
     assert_eq!(schema["allowTrailingCommas"], true);
+    assert_eq!(
+        schema["properties"]["display-width"]["properties"]["url-exemption"]["enum"],
+        json!(["uri", "iri", "none"])
+    );
+    assert_eq!(
+        schema["properties"]["display-width"]["properties"]["url-exemption"]["default"],
+        "uri"
+    );
     assert!(jsonschema::draft7::meta::is_valid(&schema));
     let properties = schema["properties"]["rules"]["properties"]
         .as_object()
@@ -460,6 +508,9 @@ fn schema_and_parser_agree_on_structural_configuration_constraints() {
         json!({"version": 1}),
         json!({"version": 1, "conventional": {}, "display-width": {}, "rules": {}}),
         json!({"version": 1, "display-width": {"ambiguous-width": 2}}),
+        json!({"version": 1, "display-width": {"url-exemption": "uri"}}),
+        json!({"version": 1, "display-width": {"url-exemption": "iri"}}),
+        json!({"version": 1, "display-width": {"url-exemption": "none"}}),
         json!({"version": 1, "conventional": {"allowed-scopes": []}}),
         json!({"version": 1, "conventional": {"scope-required": true}}),
         json!({"version": 1, "rules": {"scope-enum": {"enabled": false}}}),
@@ -487,6 +538,9 @@ fn schema_and_parser_agree_on_structural_configuration_constraints() {
         json!({"version": 1, "display-width": {"ambiguous-width": null}}),
         json!({"version": 1, "display-width": {"ambiguous-width": 0}}),
         json!({"version": 1, "display-width": {"ambiguous-width": 3}}),
+        json!({"version": 1, "display-width": {"url-exemption": null}}),
+        json!({"version": 1, "display-width": {"url-exemption": "URI"}}),
+        json!({"version": 1, "display-width": {"url-exemption": "other"}}),
         json!({"version": 1, "conventional": {"types": []}}),
         json!({"version": 1, "rules": {"scope-enum": {"enabled": true}}}),
         json!({"version": 1, "rules": null}),

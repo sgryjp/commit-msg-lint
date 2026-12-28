@@ -12,6 +12,7 @@ jsonc-parser = { version = "0.34", features = ["serde"] }
 unicode-width = "=0.2.2"
 unicode-segmentation = "=1.12.0"
 regex-lite = "0.1"
+fluent-uri = "=0.4.1"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 tempfile = "3"

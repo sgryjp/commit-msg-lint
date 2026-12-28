@@ -1,6 +1,7 @@
 {
+  "$schema": "https://sgryjp.github.io/commit-msg-lint/commit-msg-lint.schema.json",
   "version": 1,
   "conventional": {
-    "types": ["chore", "docs", "feat", "refactor", "test"]
+    "types": ["chore", "docs", "feat", "fix", "refactor", "test"]
   }
 }

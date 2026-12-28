@@ -108,6 +108,10 @@ pub fn config_schema_json() -> Result<String, serde_json::Error> {
                     "ambiguous-width": {
                         "type": "integer", "enum": [1, 2], "default": 1,
                         "description": "Use normal (1) or CJK (2) width for characters with ambiguous display width."
+                    },
+                    "url-exemption": {
+                        "type": "string", "enum": ["uri", "iri", "none"], "default": "uri",
+                        "description": "Exempt identifier-only Body and Footer lines containing HTTP(S) URIs (uri), IRIs (iri), or neither (none) from width diagnostics."
                     }
                 }
             },
