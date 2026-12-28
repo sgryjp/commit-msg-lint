@@ -136,7 +136,6 @@ This policy applies to the Rust API, not to the CLI.
 
 See [Contributing](CONTRIBUTING.md) for development and validation,
 and the [Changelog](CHANGELOG.md) for release history.
-Distribution channels and platform guarantees remain open maintainer decisions; see [TODO](TODO.md).
 
 ## License
 
