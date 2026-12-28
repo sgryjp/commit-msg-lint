@@ -32,18 +32,6 @@ Run all Rust tests:
 cargo test --locked --workspace
 ```
 
-Run the fixture-discovery check:
-
-```sh
-python scripts/check_fixture_discovery.py
-```
-
-On Windows, you may need to use the Python launcher:
-
-```powershell
-python scripts/check_fixture_discovery.py
-```
-
 ### Tests for ignored messages
 
 Use `lint` and `lint_filtered` in `tests/library_ignore.rs` to cover matching and filtering.
@@ -188,8 +176,8 @@ pre-commit run pyrefly-check --all-files
 
 The formatter modifies files when needed.
 Review its changes and rerun the checks.
-The fixture-discovery check and schema synchronization tests run on Linux and Windows in CI,
-including with the minimum supported Python version.
+
+The schema synchronization tests run on Linux and Windows in CI, including with the minimum supported Python version.
 The pre-commit integration test runs on Linux.
 
 ## Git hooks

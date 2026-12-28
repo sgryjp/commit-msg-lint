@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -21,6 +21,13 @@ impl TestDir {
         Self(path)
     }
 
+    fn new_outside_repository() -> Self {
+        let mut dir = Self::new();
+        dir.0 = dir.0.canonicalize().unwrap();
+        dir.isolate_from_ancestor_repository();
+        dir
+    }
+
     fn isolated_command(&self, program: &str) -> Command {
         let mut command = Command::new(program);
         #[cfg(windows)]
@@ -38,9 +45,8 @@ impl TestDir {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .current_dir(&self.0);
         let parent = self.0.parent().unwrap();
-        let separator = if cfg!(windows) { b';' } else { b':' };
-        if !parent.as_os_str().as_encoded_bytes().contains(&separator) {
-            command.env("GIT_CEILING_DIRECTORIES", parent);
+        if let Some(ceiling) = git_ceiling_path(parent) {
+            command.env("GIT_CEILING_DIRECTORIES", ceiling);
         }
         #[cfg(windows)]
         for name in ["SystemRoot", "TEMP", "TMP"] {
@@ -49,6 +55,18 @@ impl TestDir {
             }
         }
         command
+    }
+
+    fn isolate_from_ancestor_repository(&self) {
+        let working_directory = self.0.canonicalize().unwrap();
+        let package = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .canonicalize()
+            .unwrap();
+        assert!(!working_directory.starts_with(package));
+        if git_ceiling_path(working_directory.parent().unwrap()).is_none() {
+            // A Git path list cannot represent this ceiling, so stop discovery with a repository.
+            self.git(&["init", "-q"]);
+        }
     }
 
     fn git(&self, args: &[&str]) {
@@ -165,8 +183,195 @@ impl Drop for TestDir {
     }
 }
 
+fn git_ceiling_path(ceiling: &Path) -> Option<&Path> {
+    let separator = if cfg!(windows) { b';' } else { b':' };
+    (!ceiling.as_os_str().as_encoded_bytes().contains(&separator)).then_some(ceiling)
+}
+
 fn stderr(output: &Output) -> &str {
     std::str::from_utf8(&output.stderr).unwrap()
+}
+
+fn assert_cli_output(output: &Output, status: i32, expected_stderr: &str) {
+    assert_eq!(output.status.code(), Some(status), "{}", stderr(output));
+    assert_eq!(output.stdout, b"");
+    assert_eq!(output.stderr, expected_stderr.as_bytes());
+}
+
+#[test]
+fn valid_message_succeeds_with_raw_input() {
+    let dir = TestDir::new_outside_repository();
+    let output = dir.command_with_env(&[], b"feat: add parser\n", &[(STRIP, "0"), (CUT, "0")]);
+    assert_cli_output(&output, 0, "");
+}
+
+#[test]
+fn malformed_header_reports_error_with_raw_input() {
+    let dir = TestDir::new_outside_repository();
+    let output = dir.command_with_env(&[], b"feat:subject\n", &[(STRIP, "0"), (CUT, "0")]);
+    assert_cli_output(
+        &output,
+        1,
+        "<stdin>:1: error[header-format] header does not match the Conventional Commit format\n",
+    );
+}
+
+#[test]
+fn warning_does_not_fail_without_strict_mode() {
+    let dir = TestDir::new_outside_repository();
+    let output = dir.command_with_env(
+        &[],
+        b"feat: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        &[(STRIP, "0"), (CUT, "0")],
+    );
+    assert_cli_output(
+        &output,
+        0,
+        "<stdin>:1: warning[header-max-width] display width 51 exceeds 50\n",
+    );
+}
+
+#[test]
+fn warning_fails_with_strict_mode() {
+    let dir = TestDir::new_outside_repository();
+    let output = dir.command_with_env(
+        &["--strict"],
+        b"feat: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        &[(STRIP, "0"), (CUT, "0")],
+    );
+    assert_cli_output(
+        &output,
+        1,
+        "<stdin>:1: warning[header-max-width] display width 51 exceeds 50\n",
+    );
+}
+
+#[test]
+fn explicit_config_rejects_scope_not_in_allowed_list() {
+    let dir = TestDir::new_outside_repository();
+    fs::write(
+        dir.0.join("config.jsonc"),
+        "{\n  \"version\": 1,\n  \"conventional\": {\n    \"allowed-scopes\": []\n  }\n}\n",
+    )
+    .unwrap();
+    let output = dir.command_with_env(
+        &["--config", "config.jsonc"],
+        b"feat(api): change API\n",
+        &[(STRIP, "0"), (CUT, "0")],
+    );
+    assert_cli_output(
+        &output,
+        1,
+        "<stdin>:1: error[scope-enum] scope is not in the allowed list\n",
+    );
+}
+
+#[test]
+fn edit_reads_file_instead_of_different_invalid_stdin() {
+    let dir = TestDir::new_outside_repository();
+    fs::write(dir.0.join("edit-target.txt"), b"feat: read edit file\n").unwrap();
+    let output = dir.command_with_env(
+        &["--edit", "edit-target.txt"],
+        b"feat: stdin message.\n",
+        &[(STRIP, "0"), (CUT, "0")],
+    );
+    assert_cli_output(&output, 0, "");
+}
+
+#[test]
+fn default_filtering_removes_template_comments_and_scissors_tail() {
+    let dir = TestDir::new_outside_repository();
+    let output = dir.command(
+        &[],
+        b"# Git template\nfeat: change\n\n# ------------------------ >8 ------------------------\nnot a commit message\n",
+    );
+    assert_cli_output(&output, 0, "");
+}
+
+#[test]
+fn help_exits_cleanly_with_large_stdin_file() {
+    let dir = TestDir::new_outside_repository();
+    let input = dir.0.join("message.txt");
+    fs::write(&input, vec![b'x'; 16 * 1024 * 1024]).unwrap();
+    let output = dir
+        .isolated_command(env!("CARGO_BIN_EXE_commit-msg-lint"))
+        .arg("--help")
+        .stdin(Stdio::from(fs::File::open(input).unwrap()))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let help = std::str::from_utf8(&output.stdout).unwrap();
+    assert!(help.lines().any(|line| {
+        line.starts_with("Usage: commit-msg-lint") && line.ends_with(" [OPTIONS]")
+    }));
+    assert!(help.contains("--edit <PATH>"));
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn git_ceiling_accepts_the_non_separator_character_and_rejects_the_separator() {
+    #[cfg(windows)]
+    let (representable, unrepresentable) = (r"C:\fixtures\repository", r"C:\fixtures\repo;name");
+    #[cfg(not(windows))]
+    let (representable, unrepresentable) = ("/fixtures/repo;name", "/fixtures/repo:name");
+    let ceiling = Path::new(representable);
+    assert_eq!(git_ceiling_path(ceiling), Some(ceiling));
+    assert_eq!(git_ceiling_path(Path::new(unrepresentable)), None);
+}
+
+fn assert_ancestor_config_is_ignored(include_path_list_separator: bool) {
+    let temporary = TestDir::new();
+    let separator = if cfg!(windows) { ';' } else { ':' };
+    let name = if include_path_list_separator {
+        format!("ancestor{separator}repository")
+    } else {
+        "ancestor-repository".to_owned()
+    };
+    let repository = temporary.0.join(name);
+    fs::create_dir(&repository).unwrap();
+    let output = temporary
+        .isolated_command("git")
+        .current_dir(&repository)
+        .args(["init", "-q"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git init: {}", stderr(&output));
+    fs::write(
+        repository.join("commit-msg-lint.jsonc"),
+        r#"{"version":1,"conventional":{"types":["fix"]}}"#,
+    )
+    .unwrap();
+    let work = repository.join("case-work");
+    fs::create_dir(&work).unwrap();
+    let dir = TestDir(work.canonicalize().unwrap());
+    let discovered = dir
+        .isolated_command("git")
+        .env_remove("GIT_CEILING_DIRECTORIES")
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .unwrap();
+    assert!(discovered.status.success());
+    let root = PathBuf::from(String::from_utf8_lossy(&discovered.stdout).trim())
+        .canonicalize()
+        .unwrap();
+    assert_eq!(root, repository.canonicalize().unwrap());
+    assert_eq!(
+        git_ceiling_path(dir.0.parent().unwrap()).is_none(),
+        include_path_list_separator
+    );
+    dir.isolate_from_ancestor_repository();
+    let output = dir.command(&[], b"feat: add parser\n");
+    assert_cli_output(&output, 0, "");
+}
+
+#[test]
+fn default_config_ignores_ancestor_repository_configuration() {
+    assert_ancestor_config_is_ignored(false);
+}
+
+#[test]
+fn default_config_ignores_ancestor_when_path_contains_git_separator() {
+    assert_ancestor_config_is_ignored(true);
 }
 
 #[test]
