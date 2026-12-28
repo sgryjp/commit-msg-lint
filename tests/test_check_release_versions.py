@@ -136,7 +136,7 @@ class ReleaseVersionTests(unittest.TestCase):
             ):
                 with self.subTest(path=path, content=content):
                     self.put(path, content)
-                    self.assert_failure(path)
+                    self.assert_failure(str(self.root / path))
             self.put(path, '[package]\nversion = "1.2.3"\n')
 
     def test_missing_input_files_fail_without_network(self) -> None:
