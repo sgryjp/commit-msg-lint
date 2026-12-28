@@ -7,19 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Changed
 
-- Exempt HTTP(S) URI-only and trailer-shaped reference lines from body and trailer width diagnostics by default.
-  Configure `display-width.url-exemption` as `iri` to include Unicode IRIs or `none` to disable this exception.
-  Header width and independent diagnostics remain unchanged.
-- Exclude unindented HTTP(S) URL starts from ordinary trailer starts, preventing spurious trailer diagnostics.
-  This can also change classification and diagnostics in mixed paragraphs.
 - **Breaking:** replace `footer-max-width` with `trailer-max-width`.
   Ordinary trailer overrides move to the new rule, which warns above 100 display columns by default;
   breaking-change footers now follow `body-max-width`.
   Recognized cherry-pick markers and their owned continuation lines are exempt from width checks.
   Renaming a severity-only override uses the new 100-column threshold.
   To retain the former 72-column threshold, set it explicitly with the desired severity.
+- Exempt HTTP(S) URIs, alone or with a trailer-shaped prefix, from body and trailer width diagnostics by default.
+  Configure `display-width.url-exemption` as `iri` to include Unicode IRIs or `none` to disable this exception.
+  Header width and independent diagnostics remain unchanged.
+- Exclude unindented HTTP(S) URL starts from ordinary trailer starts, preventing spurious trailer diagnostics.
+  This can also change classification and diagnostics in mixed paragraphs.
 
 ## [0.2.0] - 2026-12-20
 
@@ -97,7 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CLI, library, and Web demo share the same linting and configuration behavior;
   the CLI applies Git message filtering before linting by default.
 
-[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.3...0.1.0
 [0.0.3]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.2...0.0.3
