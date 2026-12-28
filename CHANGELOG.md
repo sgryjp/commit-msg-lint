@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** building the CLI and Web demo now requires Rust 1.93 or later.
+  Upgrade the Rust toolchain if it is older.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

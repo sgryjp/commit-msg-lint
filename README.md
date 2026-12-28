@@ -13,6 +13,7 @@ it does not send your message or configuration to a server.
 
 ## Install the CLI
 
+Building the CLI requires Rust 1.93 or later, matching the default Rust version in Ubuntu 26.04 LTS.
 From a checkout with the Rust toolchain installed, build and install the CLI:
 
 ```sh
