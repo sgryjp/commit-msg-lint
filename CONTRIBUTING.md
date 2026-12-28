@@ -215,17 +215,10 @@ Warnings alone do not cause failure.
    python scripts/check_release_versions.py --check-remote-tag
    ```
 
-   The checker looks for the current literal document formats:
-   a single canonical `repo` line immediately followed by an unquoted `rev` line in the README,
-   and a `## [Unreleased]` heading followed by a dated `## [version] - YYYY-MM-DD` release heading
-   and a single `[Unreleased]:` compare link in the changelog.
-   It does not parse Markdown or YAML: text in comments or code blocks can match,
-   and passing the check does not guarantee that the examples or links render or work correctly.
-   Review those documents when preparing a release.
-   Update the checker and its tests if the relevant formats change.
-   An absent or unreachable tag produces a warning, not an error:
-   the new tag is expected to be absent until it is pushed.
-   After the release change merges, the README example will refer to that tag before it exists.
+   The checker reports an absent or unreachable tag as a warning and does not fail the check.
+
+   The new tag is expected to be absent until it is pushed.
+   After the release change merges, the README example may refer to the tag before it is created.
 3. Merge the release change into `main` and wait for the Test workflow to pass on the exact commit to be released.
    The release workflow does not wait for tests.
 4. Create an annotated tag without a `v` prefix, matching the version, and push it.
