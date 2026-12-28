@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.0] - 2026-12-28
 
+### Added
+
+- Exempt HTTP(S) URIs, alone or with a trailer-shaped prefix, from body and trailer width diagnostics by default.
+  Configure `display-width.url-exemption` as `iri` to include Unicode IRIs or `none` to disable this exception.
+  Header width and independent diagnostics remain unchanged.
+
 ### Changed
 
 - **Breaking:** replace `footer-max-width` with `trailer-max-width`.
@@ -17,9 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Recognized cherry-pick markers and their owned continuation lines are exempt from width checks.
   Renaming a severity-only override uses the new 100-column threshold.
   To retain the former 72-column threshold, set it explicitly with the desired severity.
-- Exempt HTTP(S) URIs, alone or with a trailer-shaped prefix, from body and trailer width diagnostics by default.
-  Configure `display-width.url-exemption` as `iri` to include Unicode IRIs or `none` to disable this exception.
-  Header width and independent diagnostics remain unchanged.
 - Exclude unindented HTTP(S) URL starts from ordinary trailer starts, preventing spurious trailer diagnostics.
   This can also change classification and diagnostics in mixed paragraphs.
 
