@@ -1,6 +1,1 @@
 * text=auto eol=lf
-
-tests/cases/**/*.txt text eol=lf
-tests/cases/**/*.toml text eol=lf
-tests/cases/**/*.jsonc text eol=lf
-tests/cases/README.md text eol=lf

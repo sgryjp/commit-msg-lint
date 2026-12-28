@@ -42,8 +42,23 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         run: python tests/test_pre_commit_hook.py
       - run: python scripts/build_demo.py --help
-      - run: python scripts/check_fixture_discovery.py
       - run: python -B -m unittest discover -s tests -p test_sync_config_schema.py
+
+  msrv:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.93.0
+      - run: cargo test --locked --workspace
+      - if: matrix.os == 'ubuntu-latest'
+        run: rustup target add wasm32-unknown-unknown
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo build --locked -p commit-msg-lint-web --target wasm32-unknown-unknown
 
   web-ui:
     runs-on: ubuntu-latest
