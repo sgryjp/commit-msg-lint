@@ -51,7 +51,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"], end="")')
           test "$TAG" = "$version"
       - name: Build and package
         shell: bash
@@ -73,7 +73,7 @@ jobs:
             tar -C package -czf "dist/$name.tgz" "$name"
             tar -C verify -xzf "dist/$name.tgz"
           fi
-          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"], end="")')
           test "$(./verify/"$name"/commit-msg-lint"$BINARY_EXT" --version)" = "commit-msg-lint $version"
       - uses: actions/upload-artifact@v4
         with:
@@ -141,5 +141,5 @@ jobs:
           set -euo pipefail
           cargo binstall --manifest-path Cargo.toml --strategies crate-meta-data \
             --targets "$TARGET" --install-path "$PWD/installed" --no-confirm commit-msg-lint
-          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"], end="")')
           test "$(./installed/commit-msg-lint"$BINARY_EXT" --version)" = "commit-msg-lint $version"
