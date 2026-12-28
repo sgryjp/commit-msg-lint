@@ -1,13 +1,19 @@
 # commit-msg-lint
 
-Yet another Git commit message linter focusing on:
+A Git commit message linter with agents in mind. It reports recommended
+limits as warnings and hard limits as errors, giving agents room to preserve
+meaning. Warnings do not fail the check by default; `--strict` makes them fail.
 
-1. Warnings for recommended limits, errors for hard limits: room for agents to preserve meaning
-2. EAW-aware line-width checks (East Asian Width)
+Other features:
 
-See the [design principles](docs/design-principles.md).
+- **East Asian Width–aware line widths:** lines are measured in display columns,
+  so wide characters such as Japanese count as two columns.
+- **Conventional Commits by default:** built-in rules check the header, sections, and trailers;
+  rule severities and width thresholds are configurable in JSONC.
+- **Flexible input:** check a message from standard input, a file (`--edit`),
+  or commits selected by a Git revision or range.
+- **Agent guidance built in:** `commit-msg-lint --help-for-agents` prints usage instructions for agents.
 
-By default, it checks commit messages using rules based on Conventional Commits.
 [Try the browser demo](https://sgryjp.github.io/commit-msg-lint/);
 it does not send your message or configuration to a server.
 
@@ -144,7 +150,7 @@ Run `commit-msg-lint --help-for-agents` or read the [agent usage guide](docs/age
 - [Lint rules](docs/references/lint-rules.md): defaults, severity overrides, and width thresholds
 - [Message format](docs/references/message-format.md): parsing and rule behavior
 - [Agent usage](docs/agent-usage.md) and [Git hooks](docs/git-hooks.md)
-- [Glossary](GLOSSARY.md) and [decision records](docs/adr/)
+- [Design principles](docs/design-principles.md), [glossary](GLOSSARY.md), and [decision records](docs/adr/)
 
 ## Library API status
 
