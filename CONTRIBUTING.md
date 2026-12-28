@@ -215,9 +215,14 @@ Warnings alone do not cause failure.
    python scripts/check_release_versions.py --check-remote-tag
    ```
 
-   The checker expects the README's simple single-repository YAML example and rejects raw HTML blocks in the README
-   and changelog rather than guessing how Markdown renders them.
-   Update the checker and its tests if those document formats change.
+   The checker looks for the current literal document formats:
+   a single canonical `repo` line immediately followed by an unquoted `rev` line in the README,
+   and a `## [Unreleased]` heading followed by a dated `## [version] - YYYY-MM-DD` release heading
+   and a single `[Unreleased]:` compare link in the changelog.
+   It does not parse Markdown or YAML: text in comments or code blocks can match,
+   and passing the check does not guarantee that the examples or links render or work correctly.
+   Review those documents when preparing a release.
+   Update the checker and its tests if the relevant formats change.
    An absent or unreachable tag produces a warning, not an error:
    the new tag is expected to be absent until it is pushed.
    After the release change merges, the README example will refer to that tag before it exists.

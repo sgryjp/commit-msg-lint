@@ -24,8 +24,6 @@ repos:
     hooks:
       - id: commit-msg-lint
 ```
-
-### Other setup
 """
 CHANGELOG = """# Changelog
 
@@ -119,6 +117,12 @@ class ReleaseVersionTests(unittest.TestCase):
         self.put("CHANGELOG.md", CHANGELOG.replace("1.2.3", version))
         self.assertEqual(self.run_check(), (0, ""))
 
+    def test_readme_rev_is_compared_in_full_not_as_a_version_prefix(self) -> None:
+        for version in ("1.2.30", "1.2.3-rc.1", "1.2.3+build.1", "1.2.3#extra"):
+            with self.subTest(version=version):
+                self.put("README.md", README.replace("rev: 1.2.3", f"rev: {version}"))
+                self.assert_failure("README.md pre-commit rev")
+
     def test_missing_invalid_or_ambiguous_toml_fails(self) -> None:
         for path in ("Cargo.toml", "web/Cargo.toml"):
             for content in (
@@ -144,261 +148,69 @@ class ReleaseVersionTests(unittest.TestCase):
                 self.assert_failure("Cannot read")
                 file.write_bytes(content)
 
-    def test_readme_missing_duplicate_or_ambiguous_elements_fail(self) -> None:
-        example = README[README.index("```yaml") : README.index("```\n\n### Other") + 3]
+    def test_missing_or_duplicate_readme_repo_and_missing_rev_fail(self) -> None:
+        repo = "  - repo: https://github.com/sgryjp/commit-msg-lint\n"
         cases = {
-            "missing section": README.replace("### pre-commit", "### Hooks"),
-            "duplicate section": README + "\n### pre-commit\n",
-            "indented duplicate section": README + "\n  ### pre-commit\n",
-            "setext duplicate section": README + "\npre-commit\n----------\n",
-            "missing example": README.replace(example, ""),
-            "duplicate example": README.replace(example, example + "\n" + example),
-            "wrong repository": README.replace(
-                "sgryjp/commit-msg-lint", "other/commit-msg-lint"
-            ),
-            "wrong fence": README.replace("```yaml", "```text"),
-            "unclosed fence": README.replace("```\n\n### Other", "\n\n### Other"),
+            "missing repo": README.replace(repo, ""),
+            "different repo": README.replace("sgryjp/commit-msg-lint", "other/project"),
+            "duplicate repo": README + repo,
             "missing rev": README.replace("    rev: 1.2.3\n", ""),
-            "missing space after repo key": README.replace(
-                "repo: https:", "repo:https:"
-            ),
-            "missing space after rev key": README.replace("rev: 1.2.3", "rev:1.2.3"),
-            "missing space after id key": README.replace(
-                "id: commit-msg-lint", "id:commit-msg-lint"
-            ),
-            "duplicate rev": README.replace(
-                "    rev: 1.2.3\n", "    rev: 1.2.3\n    rev: 1.2.3\n"
-            ),
-            "flow rev": README.replace("rev: 1.2.3", "rev: [1.2.3]"),
-            "missing hooks": README.replace("    hooks:\n", ""),
-            "missing id": README.replace("      - id: commit-msg-lint\n", ""),
-            "wrong id": README.replace("id: commit-msg-lint", "id: other"),
-            "duplicate id": README.replace(
-                "      - id: commit-msg-lint\n",
-                "      - id: commit-msg-lint\n      - id: commit-msg-lint\n",
-            ),
-            "wrong indentation": README.replace("      - id:", "    - id:"),
-            "invalid root mapping": README.replace("repos:", "repos: []"),
-            "misaligned repo properties": README.replace("    rev:", "   rev:").replace(
-                "    hooks:", "   hooks:"
-            ),
-            "extra root property": README.replace("repos:", "other: value\nrepos:"),
-            "duplicate repo in example": README.replace(
-                "```\n\n### Other",
-                "  - repo: https://github.com/sgryjp/commit-msg-lint\n```\n\n### Other",
-            ),
+            "intervening line": README.replace(repo, repo + "    # revision\n"),
+            "wrong indent": README.replace("    rev:", "   rev:"),
+            "empty rev": README.replace("rev: 1.2.3", "rev: "),
         }
         for name, content in cases.items():
             with self.subTest(name=name):
                 self.put("README.md", content)
                 self.assert_failure("README.md")
 
-    def test_readme_supports_quoted_scalars_and_comments(self) -> None:
-        self.put(
-            "README.md",
-            README.replace("rev: 1.2.3", "rev: '1.2.3' # pinned").replace(
-                "id: commit-msg-lint", 'id: "commit-msg-lint"'
-            ),
-        )
-        self.assertEqual(self.run_check(), (0, ""))
-
-    def test_changelog_missing_duplicate_or_ambiguous_elements_fail(self) -> None:
+    def test_missing_duplicate_or_invalid_changelog_references_fail(self) -> None:
         cases = {
             "missing unreleased": CHANGELOG.replace("## [Unreleased]", "## Upcoming"),
             "duplicate unreleased": CHANGELOG.replace(
                 "## [Unreleased]", "## [Unreleased]\n\n## [Unreleased]"
             ),
-            "setext duplicate unreleased": CHANGELOG + "\n[Unreleased]\n---\n",
-            "ambiguous unreleased": CHANGELOG.replace(
-                "## [Unreleased]", "## [Unreleased] - next"
-            ),
             "release before unreleased": CHANGELOG.replace(
-                "## [Unreleased]", "## [1.2.4]\n\n## [Unreleased]"
+                "## [Unreleased]", "## [1.2.4] - 2026-01-01\n\n## [Unreleased]"
             ),
-            "duplicate older release": CHANGELOG + "\n## [1.2.2]\n",
             "missing latest": CHANGELOG.replace("## [1.2.3] - 2026-01-01", "## Notes"),
             "intervening heading": CHANGELOG.replace(
                 "## [1.2.3]", "## Notes\n\n## [1.2.3]"
             ),
-            "duplicate latest": CHANGELOG.replace("## [1.2.2]", "## [1.2.3]"),
+            "invalid version": CHANGELOG.replace("[1.2.3] -", "[01.2.3] -"),
+            "missing date": CHANGELOG.replace("[1.2.3] - 2026-01-01", "[1.2.3]"),
             "missing link": CHANGELOG.replace("[Unreleased]:", "[Upcoming]:"),
-            "duplicate link": CHANGELOG + "[unreleased]: https://example.invalid\n",
-            "normalized duplicate link": CHANGELOG
-            + "[ Unreleased ]: https://example.invalid\n",
+            "duplicate link": CHANGELOG + "[Unreleased]: https://example.invalid\n",
             "wrong link host": CHANGELOG.replace(
                 "github.com/sgryjp", "example.invalid/sgryjp"
             ),
             "wrong link end": CHANGELOG.replace("...HEAD", "...main"),
             "link title": CHANGELOG.replace("...HEAD", '...HEAD "title"'),
-            "inline comment in link": CHANGELOG.replace(
-                "...HEAD", "...HEAD<!-- note -->"
-            ),
-            "comment before link destination": CHANGELOG.replace(
-                "[Unreleased]: https:", "[Unreleased]: <!-- note -->https:"
-            ),
-            "multiline comment in heading": CHANGELOG.replace(
-                "## [Unreleased]", "## [Unreleased] <!-- note\n-->"
-            ),
         }
         for name, content in cases.items():
             with self.subTest(name=name):
                 self.put("CHANGELOG.md", content)
                 self.assert_failure("CHANGELOG.md")
 
-    def test_fenced_headings_and_links_do_not_count(self) -> None:
-        self.put(
-            "CHANGELOG.md",
-            CHANGELOG + "\n```md\n## [Unreleased]\n[Unreleased]: fake\n```\n",
-        )
-        self.put("README.md", README + "\n```md\n### pre-commit\n```\n")
+    def test_readme_and_changelog_accept_lf_and_crlf(self) -> None:
+        for newline in ("\n", "\r\n"):
+            with self.subTest(newline=repr(newline)):
+                self.assertEqual(
+                    checker.readme_version(README.replace("\n", newline)), "1.2.3"
+                )
+                self.assertEqual(
+                    checker.changelog_version(CHANGELOG.replace("\n", newline)),
+                    ("1.2.3", "1.2.3"),
+                )
+
+    def test_checks_match_text_without_interpreting_markdown_or_yaml(self) -> None:
+        self.put("README.md", "<!--\n" + README.replace("```yaml", "```text") + "\n-->")
+        self.put("CHANGELOG.md", "<!--\n" + CHANGELOG + "\n-->")
         self.assertEqual(self.run_check(), (0, ""))
 
-    def test_commented_out_readme_section_or_example_does_not_count(self) -> None:
-        section = README[README.index("### pre-commit") : README.index("### Other")]
-        example = README[README.index("```yaml") : README.index("```\n\n### Other") + 3]
-        for name, content in {
-            "section": README.replace(section, "<!--\n" + section + "-->\n"),
-            "example": README.replace(example, "<!--\n" + example + "\n-->"),
-            "inline heading": README.replace(
-                "### pre-commit", "<!-- ### pre-commit -->"
-            ),
-            "unclosed comment": README + "\n<!-- unfinished\n",
-        }.items():
-            with self.subTest(name=name):
-                self.put("README.md", content)
-                self.assert_failure("README.md")
-
-    def test_commented_out_changelog_headings_and_link_do_not_count(self) -> None:
-        unreleased = "## [Unreleased]"
-        release = "## [1.2.3] - 2026-01-01"
-        link = "[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/1.2.3...HEAD"
-        for name, content in {
-            "unreleased": CHANGELOG.replace(
-                unreleased, "<!--\n" + unreleased + "\n-->"
-            ),
-            "latest": CHANGELOG.replace(release, "<!--\n" + release + "\n-->"),
-            "compare link": CHANGELOG.replace(link, "<!--\n" + link + "\n-->"),
-            "inline unreleased": CHANGELOG.replace(
-                unreleased, "<!-- " + unreleased + " -->"
-            ),
-            "inline link": CHANGELOG.replace(link, "<!-- " + link + " -->"),
-            "unclosed comment": CHANGELOG + "\n<!-- unfinished\n",
-        }.items():
-            with self.subTest(name=name):
-                self.put("CHANGELOG.md", content)
-                self.assert_failure("CHANGELOG.md")
-
-    def test_hidden_correct_references_cannot_mask_visible_mismatches(self) -> None:
-        example = README[README.index("```yaml") : README.index("```\n\n### Other") + 3]
-        self.put(
-            "README.md",
-            README.replace("rev: 1.2.3", "rev: 1.2.2").replace(
-                "### Other", "<!--\n" + example + "\n-->\n\n### Other"
-            ),
-        )
-        self.assert_failure("README.md pre-commit rev")
-        self.put("README.md", README)
-        link = (
-            "[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/"
-            "1.2.3...HEAD"
-        )
-        self.put(
-            "CHANGELOG.md",
-            CHANGELOG.replace(
-                link, "<!--\n" + link + "\n-->\n" + link.replace("1.2.3", "1.2.2")
-            ),
-        )
-        self.assert_failure("compare start")
-
-    def test_html_comments_and_code_fences_do_not_create_false_duplicates(self) -> None:
-        self.put(
-            "README.md",
-            README.replace("### pre-commit", "### pre-commit <!-- setup -->").replace(
-                "    hooks:", "    # <!-- unclosed literal in YAML fence\n    hooks:"
-            )
-            + "\n<!--\n### pre-commit\n```yaml\nignored\n```\n-->\n"
-            + "\nText with inline code `<!--` and escaped \\<!--.\n"
-            + "\n```text\n<!-- unclosed literal inside code\n```\n",
-        )
-        self.put(
-            "CHANGELOG.md",
-            CHANGELOG.replace("## [Unreleased]", "## [Unreleased] <!-- upcoming -->")
-            + "\n<!--\n## [Unreleased]\n[Unreleased]: fake\n-->\n"
-            + "\n```text\n<!-- unclosed literal inside code\n```\n",
-        )
-        self.assertEqual(self.run_check(), (0, ""))
-
-    def test_markdown_on_comment_closing_line_is_not_a_visible_heading(self) -> None:
-        self.put(
-            "README.md",
-            README.replace("### pre-commit", "<!-- hidden\n-->### pre-commit"),
-        )
-        self.assert_failure("README.md")
-
-    def test_raw_html_blocks_cannot_hide_release_references(self) -> None:
-        example = README[README.index("```yaml") : README.index("```\n\n### Other") + 3]
-        link = (
-            "[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/"
-            "1.2.3...HEAD"
-        )
-        for path, content in (
-            ("README.md", README.replace(example, "<div>\n" + example + "\n</div>")),
-            (
-                "README.md",
-                README.replace(
-                    example, '<DIV class="example">\n' + example + "\n</DIV>"
-                ),
-            ),
-            ("CHANGELOG.md", CHANGELOG.replace(link, "<div>\n" + link + "\n</div>")),
-            (
-                "CHANGELOG.md",
-                CHANGELOG.replace(link, "<script>\n" + link + "\n</script>"),
-            ),
-            (
-                "CHANGELOG.md",
-                CHANGELOG.replace(link, "<![CDATA[\n" + link + "\n]]>"),
-            ),
-        ):
-            with self.subTest(path=path, content=content):
-                self.put(path, content)
-                self.assert_failure("HTML")
-                self.put(path, README if path == "README.md" else CHANGELOG)
-
-    def test_unreleased_link_definition_cannot_interrupt_a_paragraph(self) -> None:
-        for prefix in (
-            "A paragraph\n",
-            "A paragraph\n[other]: https://example.com\n",
-            "[other]: https://example.com<!-- comment -->\n",
-        ):
-            with self.subTest(prefix=prefix):
-                self.put(
-                    "CHANGELOG.md",
-                    CHANGELOG.replace(
-                        "\n[Unreleased]:", "\n" + prefix + "[Unreleased]:"
-                    ),
-                )
-                self.assert_failure("CHANGELOG.md")
-
-    def test_unreleased_link_accepts_definitions_and_block_boundaries(self) -> None:
-        for prefix in (
-            "[other]: https://example.com\n",
-            "## Notes\n",
-            "```text\nexample\n```\n",
-        ):
-            with self.subTest(prefix=prefix):
-                self.put(
-                    "CHANGELOG.md",
-                    CHANGELOG.replace("[Unreleased]:", prefix + "[Unreleased]:"),
-                )
-                self.assertEqual(self.run_check(), (0, ""))
-
-    def test_raw_html_is_rejected_even_when_unrelated_to_release_data(self) -> None:
-        self.put("README.md", README + "\n<div>Unrelated HTML</div>\n")
-        self.assert_failure("unsupported raw HTML block")
-
-    def test_html_tags_inside_fenced_code_are_not_html_blocks(self) -> None:
-        self.put("README.md", README + "\n```html\n<div>\n</div>\n```\n")
-        self.put("CHANGELOG.md", CHANGELOG + "\n```html\n<div>\n</div>\n```\n")
+    def test_unrelated_raw_html_does_not_prevent_version_checks(self) -> None:
+        self.put("README.md", README + "\n<div>Example</div>\n")
+        self.put("CHANGELOG.md", CHANGELOG + "\n<div>Notes</div>\n")
         self.assertEqual(self.run_check(), (0, ""))
 
     def test_remote_exact_tag_passes(self) -> None:
