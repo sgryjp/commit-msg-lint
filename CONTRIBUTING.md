@@ -177,7 +177,8 @@ pre-commit run pyrefly-check --all-files
 The formatter modifies files when needed.
 Review its changes and rerun the checks.
 
-The schema synchronization tests run on Linux and Windows in CI, including with the minimum supported Python version.
+The schema synchronization and release version tests run on Linux and Windows in CI,
+including with the minimum supported Python version.
 The pre-commit integration test runs on Linux.
 
 ## Git hooks
@@ -197,7 +198,8 @@ Warnings alone do not cause failure.
 ## Releases
 
 1. Prepare a release change:
-   - Update the CLI version in `Cargo.toml` and the non-published Web package version in `web/Cargo.toml`.
+   - Update the CLI version in `Cargo.toml`, the non-published Web package version in `web/Cargo.toml`,
+     and the pre-commit example's `rev` in `README.md`.
      Run `cargo check --workspace` to update `Cargo.lock` and review the diff.
    - Move the relevant `CHANGELOG.md` entries from Unreleased to a dated release section.
      Review the changes since the previous release for user-visible additions, fixes, and behavior changes,
@@ -206,6 +208,17 @@ Warnings alone do not cause failure.
 2. Run the checks described above, including `cargo test --locked --workspace` and `pre-commit run --all-files`
    (or `prek run --all-files`).
    Confirm that `cargo run --locked -- --version` prints the new CLI version.
+
+   Check the release versions with:
+
+   ```sh
+   python scripts/check_release_versions.py --check-remote-tag
+   ```
+
+   The checker reports an absent or unreachable tag as a warning and does not fail the check.
+
+   The new tag is expected to be absent until it is pushed.
+   After the release change merges, the README example may refer to the tag before it is created.
 3. Merge the release change into `main` and wait for the Test workflow to pass on the exact commit to be released.
    The release workflow does not wait for tests.
 4. Create an annotated tag without a `v` prefix, matching the version, and push it.

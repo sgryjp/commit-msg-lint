@@ -17,6 +17,7 @@ jobs:
       - run: python -m pip install --upgrade prek
       - run: prek validate-config .pre-commit-config.yaml
       - run: prek run --all-files
+      - run: python scripts/check_release_versions.py --check-remote-tag
 
   test:
     strategy:
@@ -43,6 +44,7 @@ jobs:
         run: python tests/test_pre_commit_hook.py
       - run: python scripts/build_demo.py --help
       - run: python -B -m unittest discover -s tests -p test_sync_config_schema.py
+      - run: python -B -m unittest discover -s tests -p test_check_release_versions.py
 
   msrv:
     strategy:
