@@ -107,17 +107,15 @@ commit-msg-lint --edit "$1"
 The built-in defaults apply when no configuration is found;
 `commit-msg-lint.jsonc` at the Git repository root overrides selected settings.
 Use `--config <path>` to select a file explicitly.
-From the repository root, generate editable defaults or a schema matching the installed CLI with:
+From the repository root, generate editable defaults with:
 
 ```sh
 commit-msg-lint --print-default-config > commit-msg-lint.jsonc
-commit-msg-lint --print-config-schema > commit-msg-lint.schema.json
 ```
 
-Redirection overwrites the destination files.
+Redirection overwrites the destination file.
 See the [configuration reference](docs/references/configuration.md) for discovery and schema compatibility,
 and the [rule defaults](docs/references/lint-rules.md#built-in-rules).
-The [JSONC decision record](docs/adr/0003-jsonc-configuration.md) explains the format choice.
 
 ## Caveats and current limitations
 
