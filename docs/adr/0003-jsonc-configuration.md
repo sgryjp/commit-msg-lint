@@ -1,7 +1,5 @@
 # Use JSONC for configuration files
 
-**Status: Implemented.**
-
 Use JSONC, which allows comments and trailing commas, as the configuration file format.
 
 Although TOML is easy for people to write,

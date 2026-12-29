@@ -4,8 +4,6 @@ The CLI enables comment stripping and scissors truncation by default for both st
 Two independent environment variables allow per-commit overrides.
 This does not require changing shared configuration or using a dedicated hook mode.
 The public `lint(input, config)` API and the web demo continue to lint the original input.
-**Status: Implemented; under validation.**
-Windows-specific behavior and actual hook testing with Git for Windows have not been verified.
 
 The `commit-msg` hook cannot determine the effective cleanup mode or whether verbose mode was specified.
 In particular, if scissors truncation is disabled by default, the diff from `git commit -v` may also be linted.
@@ -23,9 +21,6 @@ but the decision was not to require extra configuration for the primary hook use
 When using the CLI to lint an already completed message, disable both operations through their environment variables.
 These variables do not change Git's behavior or the input file; they only control what is linted.
 
-<!-- rumdl-disable MD013 -->
-The existing policies of measuring display width and separating warnings from errors to preserve
-room for agent judgment remain unchanged. See
-[Message Filtering Design](../design/commit-message-filtering.md) <!-- rumdl-disable-line MD089 -->
-for details on the specification and constraints.
-<!-- rumdl-enable MD013 -->
+The existing policies of measuring display width and separating warnings from errors to preserve room
+for agent judgment remain unchanged.
+See [Message Filtering Design](../design/commit-message-filtering.md) for details on the specification and constraints.
