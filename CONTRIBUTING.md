@@ -197,6 +197,35 @@ Warnings alone do not cause failure.
 
 ## Releases
 
+The [release workflow](.github/workflows/release.yml) builds binaries and creates a GitHub Release.
+It runs `verify-binstall`, then publishes the crate through the `crates-io` GitHub environment.
+After the one-time bootstrap, publishing uses OIDC through `rust-lang/crates-io-auth-action`.
+
+Protect release tags so only authorized maintainers can create or change them.
+Restrict access to the `crates-io` environment and configure its protection rules and tag deployment policy so
+that only authorized releases can publish; approve the deployment if required.
+Environment protection does not replace checking the Test workflow before pushing the tag.
+
+### One-time crates.io bootstrap
+
+Before the first crates.io publication, configure the GitHub `crates-io` environment:
+
+1. Set the environment variable `CRATES_IO_BOOTSTRAP_VERSION` to the exact release version, without a `v` prefix.
+2. Create an expiring crates.io token with only the `publish-new` endpoint scope and the `commit-msg-lint` crate scope.
+   Set the environment secret `CRATES_IO_BOOTSTRAP_TOKEN` to that token.
+3. Follow the release procedure below.
+   The workflow uses the token only when the variable exactly matches the release version.
+   A mismatch or missing token fails the publish job, without falling back to OIDC.
+4. After the first version is published,
+   register a trusted publisher for the crate on crates.io with repository owner `sgryjp`, repository `commit-msg-lint`,
+   workflow filename `release.yml`, and environment `crates-io`.
+5. Delete the `CRATES_IO_BOOTSTRAP_VERSION` environment variable and `CRATES_IO_BOOTSTRAP_TOKEN` secret,
+   and revoke the bootstrap token on crates.io.
+   Do not define either name at repository or organization scope: those values could be used as fallbacks.
+   With the variable unset, subsequent releases use OIDC.
+
+### Release procedure
+
 1. Prepare a release change:
    - Update the CLI version in `Cargo.toml`, the non-published Web package version in `web/Cargo.toml`,
      and the pre-commit example's `rev` in `README.md`.
@@ -205,10 +234,18 @@ Warnings alone do not cause failure.
      Review the changes since the previous release for user-visible additions, fixes, and behavior changes,
      and update the comparison links.
      Keep an Unreleased section for future changes.
-2. Run the checks described above, including `cargo test --locked --workspace` and `pre-commit run --all-files`
-   (or `prek run --all-files`).
+2. Commit the release change, then run the checks from a clean checkout,
+   including `cargo test --locked --workspace` and `pre-commit run --all-files` (or `prek run --all-files`).
    Confirm that `cargo run --locked -- --version` prints the new CLI version.
+   Review the crate contents and validate the package without uploading it:
 
+   ```sh
+   cargo package --locked -p commit-msg-lint --list
+   cargo publish --locked -p commit-msg-lint --registry crates-io --dry-run
+   ```
+
+   Check the list for missing files and unintended files, including secrets.
+   The dry run packages and builds the crate; do not bypass verification with `--no-verify`.
    Check the release versions with:
 
    ```sh
@@ -220,7 +257,7 @@ Warnings alone do not cause failure.
    The new tag is expected to be absent until it is pushed.
    After the release change merges, the README example may refer to the tag before it is created.
 3. Merge the release change into `main` and wait for the Test workflow to pass on the exact commit to be released.
-   The release workflow does not wait for tests.
+   The tag-triggered release workflow does not wait for the Test workflow.
 4. Create an annotated tag without a `v` prefix, matching the version, and push it.
    Replace the version and commit below with the release version and verified commit:
 
@@ -229,14 +266,51 @@ Warnings alone do not cause failure.
    git push origin 0.0.2
    ```
 
-5. Check that the [release workflow](.github/workflows/release.yml) succeeded and
-   that the GitHub Release points to the intended tag.
+5. Check that all jobs in the release workflow, including `verify-binstall` and crates.io publishing, succeeded.
+   Confirm that the GitHub Release points to the intended tag and has all expected assets: archives for Windows x86-64,
+   Linux GNU x86-64 and ARM64, and macOS x86-64 and ARM64, plus `SHA256SUMS`.
    The workflow generates release notes from GitHub, not from `CHANGELOG.md`;
    review the notes against the changelog and edit them if needed.
    Verify that the pre-commit hook can be installed using the new tag.
+6. Confirm the exact version is listed on [crates.io](https://crates.io/crates/commit-msg-lint) and is not yanked.
+   Allow for registry propagation if it is not immediately visible.
+   In separate empty installation directories,
+   install that exact version from crates.io with `cargo install` and with `cargo binstall`,
+   and check each installed binary's `--version` output.
+   For binstall, use `--strategies crate-meta-data` to require the GitHub Release archive;
+   do not allow a registry binary or source-build fallback to mask an archive problem.
+   With cargo-binstall installed, the following Unix shell example uses new, empty paths;
+   replace `0.0.2` with the release version:
 
-The workflow runs on tag pushes and does not publish packages or attach build artifacts.
-Tags pushed before the workflow is available do not trigger it retroactively.
+   ```sh
+   cargo install --locked --registry crates-io --version '=0.0.2' --root /tmp/commit-msg-lint-registry commit-msg-lint
+   /tmp/commit-msg-lint-registry/bin/commit-msg-lint --version
+   cargo binstall --strategies crate-meta-data --version '=0.0.2' --install-path /tmp/commit-msg-lint-binstall --no-confirm commit-msg-lint
+   /tmp/commit-msg-lint-binstall/commit-msg-lint --version
+   ```
+
+### Recovering a partial release
+
+A GitHub Release can exist even if a later job fails.
+Inspect the failed job, the tag, and the existing release and assets before retrying;
+do not move the tag or blindly recreate the release.
+If the release job succeeded and a later job failed, first check the publish state as described below.
+After correcting the cause, rerun only failed jobs so the successful release creation is not repeated,
+provided that the rerun will not republish an existing version.
+Reruns use the original workflow definition; if that definition needs fixing,
+do not assume a rerun will pick up the fix.
+If release creation itself failed after creating the release,
+stop and resolve the existing release and assets with a reviewed recovery plan before rerunning a job
+that uses `gh release create`.
+
+If the publish result is uncertain, first check the exact version on crates.io, including whether it is yanked,
+and allow for propagation.
+If the version exists, do not publish it again; investigate the job result instead.
+If the registry state cannot be confirmed, wait and investigate rather than retrying.
+Only retry publishing after confirming the version is absent and correcting the failure.
+Never move or reuse a tag to force a retry.
+
+Tags pushed before the workflow was available do not trigger it retroactively.
 The Web demo and configuration schema on GitHub Pages track `main`, not the release tag.
 
 ## Updating rumdl

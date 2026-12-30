@@ -6,11 +6,35 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/scripts/check-release-identity.sh
+      - tests/test_release_workflow.py
 
 permissions:
   contents: read
 
 jobs:
+  test-release-workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - run: python -B -m unittest discover -s tests -p test_release_workflow.py
+      - name: Verify release identity before creating the release
+        if: >-
+          github.event_name == 'push' && github.ref_type == 'tag' &&
+          github.server_url == 'https://github.com' && github.repository == 'sgryjp/commit-msg-lint'
+        env:
+          TAG: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+        run: bash .github/scripts/check-release-identity.sh
+      - name: Check release references before creating the release
+        if: >-
+          github.event_name == 'push' && github.ref_type == 'tag' &&
+          github.server_url == 'https://github.com' && github.repository == 'sgryjp/commit-msg-lint'
+        run: python scripts/check_release_versions.py
+
   build:
     strategy:
       fail-fast: false
@@ -83,7 +107,7 @@ jobs:
 
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, test-release-workflow]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -143,3 +167,63 @@ jobs:
             --targets "$TARGET" --install-path "$PWD/installed" --no-confirm commit-msg-lint
           version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"], end="")')
           test "$(./installed/commit-msg-lint"$BINARY_EXT" --version)" = "commit-msg-lint $version"
+
+  publish-crates-io:
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag' &&
+      github.server_url == 'https://github.com' && github.repository == 'sgryjp/commit-msg-lint'
+    needs: verify-binstall
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.x"
+      - name: Verify release identity
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+        run: bash .github/scripts/check-release-identity.sh
+      - name: Check release references
+        run: python scripts/check_release_versions.py
+      - name: Select publishing mode
+        id: mode
+        shell: bash
+        env:
+          BOOTSTRAP_VERSION: ${{ vars.CRATES_IO_BOOTSTRAP_VERSION }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "$BOOTSTRAP_VERSION" ]; then
+            test "$BOOTSTRAP_VERSION" = "$TAG"
+            echo 'mode=bootstrap' >> "$GITHUB_OUTPUT"
+          else
+            echo 'mode=oidc' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Authenticate with crates.io
+        id: auth
+        if: steps.mode.outputs.mode == 'oidc'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+      - name: Publish bootstrap version
+        if: steps.mode.outputs.mode == 'bootstrap'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_BOOTSTRAP_TOKEN }}
+        run: |
+          test -n "$CARGO_REGISTRY_TOKEN"
+          cargo publish --locked -p commit-msg-lint --registry crates-io
+      - name: Publish with trusted publishing
+        if: steps.mode.outputs.mode == 'oidc'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          test -n "$CARGO_REGISTRY_TOKEN"
+          cargo publish --locked -p commit-msg-lint --registry crates-io

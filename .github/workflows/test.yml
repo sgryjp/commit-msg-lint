@@ -18,6 +18,7 @@ jobs:
       - run: prek validate-config .pre-commit-config.yaml
       - run: prek run --all-files
       - run: python scripts/check_release_versions.py --check-remote-tag
+      - run: python -B -m unittest discover -s tests -p test_release_workflow.py
 
   test:
     strategy:
@@ -45,6 +46,14 @@ jobs:
       - run: python scripts/build_demo.py --help
       - run: python -B -m unittest discover -s tests -p test_sync_config_schema.py
       - run: python -B -m unittest discover -s tests -p test_check_release_versions.py
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo publish -p commit-msg-lint --dry-run --locked
 
   msrv:
     strategy:
