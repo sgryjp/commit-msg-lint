@@ -9,6 +9,8 @@ as described in the [README](README.md#library-api-status).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - Publish the CLI on crates.io for installation with Cargo.
@@ -21,7 +23,7 @@ as described in the [README](README.md#library-api-status).
 
 ### Fixed
 
-- Update the README's pre-commit example to use the 0.3.0 release.
+- Keep the README's pre-commit example aligned with the latest release.
 
 ## [0.3.0] - 2026-12-28
 
@@ -118,7 +120,8 @@ as described in the [README](README.md#library-api-status).
 - The CLI, library, and Web demo share the same linting and configuration behavior;
   the CLI applies Git message filtering before linting by default.
 
-[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/sgryjp/commit-msg-lint/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/sgryjp/commit-msg-lint/compare/0.0.3...0.1.0

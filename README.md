@@ -59,7 +59,7 @@ Add the hook to `.pre-commit-config.yaml`, using a release tag or commit contain
 ```yaml
 repos:
   - repo: https://github.com/sgryjp/commit-msg-lint
-    rev: 0.3.0
+    rev: 0.4.0
     hooks:
       - id: commit-msg-lint
 ```
