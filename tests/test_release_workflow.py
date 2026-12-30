@@ -11,7 +11,9 @@ import textwrap
 import unittest
 from pathlib import Path
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/release.yml"
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github/workflows/release.yml"
+IDENTITY_SCRIPT = ROOT / ".github/scripts/check-release-identity.sh"
 REMOTE = "https://github.com/sgryjp/commit-msg-lint.git"
 
 
@@ -73,8 +75,13 @@ class ReleaseWorkflowTests(unittest.TestCase):
         )
 
     def run_step(self, name: str, **values: str) -> subprocess.CompletedProcess[str]:
+        script = (
+            IDENTITY_SCRIPT.read_text(encoding="utf-8")
+            if name == "Verify release identity"
+            else step_script(name)
+        )
         return subprocess.run(  # noqa: S603 -- exercise the checked-in workflow step
-            ["bash", "-eo", "pipefail", "-c", step_script(name)],  # noqa: S607
+            ["bash", "-eo", "pipefail", "-c", script],  # noqa: S607
             cwd=self.repo,
             env=self.env | values,
             text=True,
@@ -182,6 +189,23 @@ class ReleaseWorkflowTests(unittest.TestCase):
                         "crates-io",
                     ],
                 )
+
+    def test_release_checks_run_before_and_after_creating_the_release(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+        preflight = text.split("  test-release-workflow:\n", 1)[1].split(
+            "  build:\n", 1
+        )[0]
+        release = text.split("  release:\n", 1)[1].split("  verify-binstall:\n", 1)[0]
+        publish = text.split("  publish-crates-io:\n", 1)[1]
+        self.assertIn("needs: [build, test-release-workflow]", release)
+        for job in (preflight, publish):
+            with self.subTest(job=job[:40]):
+                self.assertIn("bash .github/scripts/check-release-identity.sh", job)
+                self.assertIn("python scripts/check_release_versions.py", job)
+        self.assertIn(
+            "github.event_name == 'push' && github.ref_type == 'tag'", preflight
+        )
+        self.assertIn("github.repository == 'sgryjp/commit-msg-lint'", preflight)
 
     def test_workflow_gates_and_authentication_are_explicit(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")
