@@ -20,6 +20,27 @@ From a checkout with the Rust toolchain installed, build and install the CLI:
 cargo install --path .
 ```
 
+Once a version is published on crates.io, it can also be installed from the registry:
+
+```sh
+cargo install --locked commit-msg-lint
+```
+
+For releases that include prebuilt binaries,
+download an archive from the [GitHub Releases](https://github.com/sgryjp/commit-msg-lint/releases) page, extract it,
+and put the executable on your `PATH`.
+Alternatively, once that version is on crates.io, use [cargo-binstall](https://github.com/cargo-bins/cargo-binstall):
+
+```sh
+cargo binstall commit-msg-lint
+```
+
+The release workflow builds binaries for `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`,
+`aarch64-unknown-linux-gnu`, `x86_64-apple-darwin`, and `aarch64-apple-darwin`.
+Linux binaries are built on Ubuntu 24.04 and require a compatible glibc.
+Check the release's assets for availability; older releases may not contain binaries.
+Binstall may fall back to another source or build from source if a compatible binary is unavailable.
+
 ## Set up a Git hook
 
 Choose a setup based on your environment:
