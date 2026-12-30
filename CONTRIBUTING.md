@@ -146,7 +146,9 @@ pre-commit run --all-files
 prek run --all-files
 ```
 
-The Markdown hook does not modify files; the configuration schema and Python formatting hooks may update files.
+The Markdown hook applies automatic fixes in place
+(except `MD089`, which is marked unfixable in `.rumdl.toml`),
+and the configuration schema, Python formatting, and Web formatting hooks may also update files.
 To check or fix specific Markdown files directly, install rumdl separately:
 
 ```sh

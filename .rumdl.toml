@@ -3,6 +3,9 @@
 # untitled agent instructions. Footnote order and list spacing may vary.
 disable = ["MD036", "MD038", "MD041", "MD067", "MD076"]
 extend-enable = ["MD089"]
+# Keep MD089 manual because links and inline code with Japanese text should use
+# inline disable comments instead of inserted spaces.
+unfixable = ["MD089"]
 # The domain-modeling skill maintains the glossary in its own format.
 exclude = ["GLOSSARY.md"]
 

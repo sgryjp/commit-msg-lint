@@ -120,8 +120,8 @@ commit-msg-lint --edit "$1"
 
 ### Coding agents
 
-Coding agents can pipe a drafted message directly to `commit-msg-lint` before committing,
-fixing errors (exit `1`) while using judgment on warnings (exit `0`):
+Coding agents can pipe a drafted message directly to `commit-msg-lint` before committing, fixing errors
+(exit `1`) while using judgment on warnings (exit `0`):
 
 ```sh
 printf '%s\n' 'feat: add parser' | commit-msg-lint
