@@ -1,3 +1,8 @@
+## Validation
+
+Use [CONTRIBUTING.md](CONTRIBUTING.md) to choose checks for the areas you change.
+In your completion report, list the checks you ran and note any relevant checks you could not run and why.
+
 ## Cross-platform tests
 
 - Keep CLI tests portable across supported platforms, including Windows.
@@ -22,19 +27,8 @@ When adding or reviewing `CHANGELOG.md` entries:
 
 Write issues and pull requests in English, including drafts.
 
-## Agent skills
+## Task-specific guidance
 
-### Issue tracker
-
-Issues and specs live in this repo's GitHub Issues.
-See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Use the default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`.
-See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Use the single-context layout: `GLOSSARY.md` at the repo root and ADRs in `docs/adr/`.
-See `docs/agents/domain.md` for domain vocabulary and ADR guidance, including capitalization when writing documentation.
+- **Issues:** Use the [GitHub workflow](docs/agents/issue-tracker.md) to fetch specs or manage issues.
+- **Triage:** Use the [label mapping](docs/agents/triage-labels.md) when choosing a triage label.
+- **Domain docs:** Consult the [domain guide](docs/agents/domain.md) for terminology and relevant ADRs.

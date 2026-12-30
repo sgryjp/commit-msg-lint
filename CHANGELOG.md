@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 CLI versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html);
 the unsupported Rust library API is excluded from that compatibility policy,
-as described in the [README](README.md#library-api-status).
+as described in the [README](README.md#development).
 
 ## [Unreleased]
 

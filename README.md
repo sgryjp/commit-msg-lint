@@ -1,60 +1,89 @@
 # commit-msg-lint
 
-Yet another Git commit message linter focusing on:
+A Git commit message linter built with coding agents and multilingual teams in mind.
+It checks [Conventional Commit](GLOSSARY.md) rules by default, measures line width in East Asian Width display columns,
+and separates recommended limits (warnings) from hard limits (errors) so agents have room to preserve meaning.
 
-1. Warnings for recommended limits, errors for hard limits: room for agents to preserve meaning
-2. EAW-aware line-width checks (East Asian Width)
+[Try the browser demo](https://sgryjp.github.io/commit-msg-lint/) — nothing is sent to a server.
 
-See the [design principles](docs/design-principles.md).
+## Why commit-msg-lint?
 
-By default, it checks commit messages using rules based on Conventional Commits.
-[Try the browser demo](https://sgryjp.github.io/commit-msg-lint/);
-it does not send your message or configuration to a server.
-
-## Install the CLI
-
-Building the CLI requires Rust 1.93 or later, matching the default Rust version in Ubuntu 26.04 LTS.
-From a checkout with the Rust toolchain installed, build and install the CLI:
+Most commit message linters either fail hard on every style recommendation or count characters instead of visual width.
+`commit-msg-lint` takes a different approach (see the [design principles](docs/design-principles.md)):
 
 ```sh
-cargo install --path .
+# 30 characters, 54 display columns (wide characters count as 2 columns)
+printf '%s\n' 'feat: 認証トークン更新処理でのタイムアウトを再試行する' | commit-msg-lint
+# <stdin>:1: warning[header-max-width] display width 54 exceeds 50
+# exits 0 — pass --strict to make warnings fail
+
+# Exceeding a hard limit (72 display columns) fails with exit code 1
+printf '%s\n' \
+  'feat: 認証トークン更新処理でのタイムアウトを再試行する' \
+  '' \
+  'トークン期限切れ直前の競合エラーを防ぐため、指数バックオフ付きで再試行する。' \
+  | commit-msg-lint
+# <stdin>:1: warning[header-max-width] display width 54 exceeds 50
+# <stdin>:3: error[body-max-width] display width 76 exceeds 72
+# exits 1
 ```
 
-Once a version is published on crates.io, it can also be installed from the registry:
+Key capabilities:
 
-```sh
-cargo install --locked commit-msg-lint
-```
+- **Warnings vs. errors:** recommended limits emit warnings while exiting `0`,
+  giving coding agents discretion to keep clear wording instead of awkwardly truncating it.
+  Hard limits emit errors and exit `1`; `--strict` promotes warnings to errors.
+- **East Asian Width–aware display columns:** line widths are measured in display columns,
+  so wide characters such as Japanese count as two columns rather than one.
+- **Conventional Commits by default:** built-in lint rules validate the header, sections, and trailers,
+  with configurable severities and width thresholds in JSONC.
+- **Flexible input:** lint a message from standard input, a file (`--edit`),
+  or commits selected by a Git revision or range.
 
-For releases that include prebuilt binaries,
-download an archive from the [GitHub Releases](https://github.com/sgryjp/commit-msg-lint/releases) page, extract it,
-and put the executable on your `PATH`.
-Alternatively, once that version is on crates.io, use [cargo-binstall](https://github.com/cargo-bins/cargo-binstall):
+## Quick start
+
+### Install
+
+Install a prebuilt binary with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall)
+or download an archive from [GitHub Releases](https://github.com/sgryjp/commit-msg-lint/releases):
 
 ```sh
 cargo binstall commit-msg-lint
 ```
 
-The release workflow builds binaries for `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`,
-`aarch64-unknown-linux-gnu`, `x86_64-apple-darwin`, and `aarch64-apple-darwin`.
-Linux binaries are built on Ubuntu 24.04 and require a compatible glibc.
-Check the release's assets for availability; older releases may not contain binaries.
-Binstall may fall back to another source or build from source if a compatible binary is unavailable.
+Or build and install from [crates.io](https://crates.io/crates/commit-msg-lint) (requires Rust 1.93+):
 
-## Set up a Git hook
+```sh
+cargo install --locked commit-msg-lint
+```
 
-Choose a setup based on your environment:
+From a local checkout, run `cargo install --path .`.
+Prebuilt binaries are published for Windows (`x86_64`), Linux GNU
+(`x86_64`, `aarch64`, built on Ubuntu 24.04), and macOS (`x86_64`, `aarch64`).
 
-- If you use pre-commit, [add the pre-commit hook](#pre-commit).
-  It builds the CLI on first run, so you can skip the CLI installation above.
-- To try the linter locally with Git 2.54 or later, [set up a config-based hook](#config-based-hook).
-  This requires the installed CLI.
-- If you already have a `commit-msg` hook, [add the linter to it](#existing-commit-msg-hook).
-  This also requires the installed CLI.
+### Run
 
-### pre-commit
+```sh
+# Standard input
+printf '%s\n' 'feat: add parser' | commit-msg-lint
 
-Add the hook to `.pre-commit-config.yaml`, using a release tag or commit containing `.pre-commit-hooks.yaml`:
+# Message file (ignores standard input)
+commit-msg-lint --edit .git/COMMIT_EDITMSG
+
+# Git revision or range
+commit-msg-lint --commits origin/main..HEAD
+```
+
+## Setup
+
+### Git hooks
+
+Choose a hook setup for your environment
+(see the [Git hook guide](docs/git-hooks.md) for strict mode, offline use, and troubleshooting):
+
+#### pre-commit
+
+Add the hook to `.pre-commit-config.yaml` (builds the CLI automatically on first run, so no separate install is needed):
 
 ```yaml
 repos:
@@ -64,99 +93,89 @@ repos:
       - id: commit-msg-lint
 ```
 
-Install the `commit-msg` stage explicitly; plain `pre-commit install` installs a different stage:
+Install the `commit-msg` stage explicitly:
 
 ```sh
 pre-commit install --hook-type commit-msg
 ```
 
-The first run builds the CLI and may need network access.
-See the [Git hook guide](docs/git-hooks.md) for prerequisites, offline use, strict mode, and troubleshooting.
+#### Config-based hook
 
-### Config-based hook
-
-For a lightweight local trial with Git 2.54 or later, first install the CLI and ensure it is on Git's hook `PATH`.
-Run once from the repository where you want to check messages:
+With Git 2.54 or later and the CLI on your `PATH`, register a local hook in a repository:
 
 ```sh
 git config set --local hook.commit-msg-lint.command 'commit-msg-lint --edit'
 git config set --local --append hook.commit-msg-lint.event commit-msg
 ```
 
-Git supplies the message filename to the configured command.
-Local configuration is not shared with other clones.
-Configured hooks run alongside an existing hook, so a hook that also runs this linter can cause duplicate checks.
 See the [Git hook guide](docs/git-hooks.md#config-based-hooks) for inspection and removal.
 
-### Existing commit-msg hook
+#### Existing commit-msg hook
 
-In an existing hook, pass Git's message file argument to the installed CLI:
+Pass Git's message file argument to the installed CLI:
 
 ```sh
 commit-msg-lint --edit "$1"
 ```
 
-## Configure the linter
+### Coding agents
 
-The built-in defaults apply when no configuration is found;
-`commit-msg-lint.jsonc` at the Git repository root overrides selected settings.
-Use `--config <path>` to select a file explicitly.
-From the repository root, generate editable defaults or a schema matching the installed CLI with:
+Coding agents can pipe a drafted message directly to `commit-msg-lint` before committing, fixing errors
+(exit `1`) while using judgment on warnings (exit `0`):
+
+```sh
+printf '%s\n' 'feat: add parser' | commit-msg-lint
+```
+
+When linting a completed message verbatim
+(for example, one that intentionally keeps lines starting with `#`), disable comment and scissors filtering:
+
+```sh
+printf '%s\n' 'feat: add parser' '' '# retained text' | \
+  COMMIT_MSG_LINT_STRIP_COMMENTS=false \
+  COMMIT_MSG_LINT_CUT_SCISSORS=false \
+  commit-msg-lint
+```
+
+See the [agent usage guide](docs/agent-usage.md)
+(or run `commit-msg-lint --help-for-agents`)
+for full details on exit codes, filtering, and aligning with existing hooks.
+
+## Configuration
+
+Built-in defaults apply when no configuration file is present.
+Place `commit-msg-lint.jsonc` at the Git repository root to override selected settings,
+or pass `--config <path>` explicitly.
+
+Generate an editable default configuration from the repository root:
 
 ```sh
 commit-msg-lint --print-default-config > commit-msg-lint.jsonc
-commit-msg-lint --print-config-schema > commit-msg-lint.schema.json
 ```
 
-Redirection overwrites the destination files.
+Redirection overwrites the destination file.
 See the [configuration reference](docs/references/configuration.md) for discovery and schema compatibility,
-and the [rule defaults](docs/references/lint-rules.md#built-in-rules).
-The [JSONC decision record](docs/adr/0003-jsonc-configuration.md) explains the format choice.
+and the [lint rules reference](docs/references/lint-rules.md#built-in-rules) for built-in defaults.
 
-## Caveats and current limitations
+## Documentation
 
-- Lint rule warnings can print while the command succeeds; `--strict` makes them fail.
-  See [exit codes](docs/references/cli.md#diagnostics-and-exit-codes).
-- History input accepts one Git revision or explicit two-dot and three-dot ranges, and rejects shallow repositories.
-  The [history input guide](docs/references/cli.md#history-input) explains Git selection semantics
-  and CI history requirements.
-- For standard input and `--edit`, CLI comment and scissors filtering is enabled by default
-  and approximates Git cleanup, so the checked content can differ from what Git retains.
-  See [filtering](docs/references/cli.md#message-filtering).
-  History input checks Git's display-oriented messages without those filters;
-  see the [history input limitations](docs/references/cli.md#history-input).
-- By default, recognized generated-message headers bypass all rules, even with `--strict`; matching is based on text,
-  not provenance.
-  See [ignored messages](docs/references/configuration.md#ignored-messages).
-- Custom rules and hook installation are not currently supported.
-
-## Using from agents
-
-Run `commit-msg-lint --help-for-agents` or read the [agent usage guide](docs/agent-usage.md).
-
-## Reference
-
-- [CLI](docs/references/cli.md): options, [history input](docs/references/cli.md#history-input),
-  [filtering](docs/references/cli.md#message-filtering),
+- [CLI reference](docs/references/cli.md): options, [history input](docs/references/cli.md#history-input),
+  [message filtering](docs/references/cli.md#message-filtering),
   and [diagnostics and exit codes](docs/references/cli.md#diagnostics-and-exit-codes)
-- [Configuration](docs/references/configuration.md): discovery, schema,
+- [Configuration reference](docs/references/configuration.md): discovery, schema,
   and [ignored messages](docs/references/configuration.md#ignored-messages)
-- [Lint rules](docs/references/lint-rules.md): defaults, severity overrides, and width thresholds
-- [Message format](docs/references/message-format.md): parsing and rule behavior
-- [Agent usage](docs/agent-usage.md) and [Git hooks](docs/git-hooks.md)
-- [Glossary](GLOSSARY.md) and [decision records](docs/adr/)
-
-## Library API status
-
-This package primarily provides a CLI.
-Its Rust library API is an implementation detail and is not yet supported as a stable public API.
-It may change or be removed without notice, including in patch releases.
-This policy applies to the Rust API, not to the CLI.
+- [Lint rules](docs/references/lint-rules.md) and [message format](docs/references/message-format.md)
+- [Agent usage guide](docs/agent-usage.md) and [Git hook guide](docs/git-hooks.md)
+- [Design principles](docs/design-principles.md), [glossary](GLOSSARY.md), and [decision records](docs/adr/)
 
 ## Development
 
 See [Contributing](CONTRIBUTING.md) for development and validation,
 and the [Changelog](CHANGELOG.md) for release history.
+
+This package primarily provides a CLI.
+Its Rust library API is an implementation detail and is not yet covered by SemVer guarantees
+(it may change or be removed without notice, including in patch releases; see `src/lib.rs`).
 
 ## License
 

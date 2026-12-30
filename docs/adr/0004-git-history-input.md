@@ -1,7 +1,5 @@
 # Use the Git CLI and temporary files to lint Git history
 
-**Status: Decided and implemented.**
-
 For history input, lint the commit messages as rendered by `git log`,
 rather than the raw bytes stored in the repository.
 For format validation, prioritize what users see in Git and let Git convert the messages to UTF-8.
