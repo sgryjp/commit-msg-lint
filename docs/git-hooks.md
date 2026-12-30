@@ -1,6 +1,6 @@
 # Git hook integration guide
 
-For short installation recipes, see [Set up a Git hook](../README.md#set-up-a-git-hook).
+For short installation recipes, see [Git hooks](../README.md#git-hooks).
 These are consumer integrations; this repository's own development hooks are described in
 [Contributing](../CONTRIBUTING.md#git-hooks).
 
