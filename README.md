@@ -71,7 +71,7 @@ printf '%s\n' 'feat: add parser' | commit-msg-lint
 commit-msg-lint --edit .git/COMMIT_EDITMSG
 
 # Git revision or range
-commit-msg-lint origin/main..HEAD
+commit-msg-lint --commits origin/main..HEAD
 ```
 
 ## Setup
