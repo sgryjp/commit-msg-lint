@@ -30,9 +30,8 @@ History input, the public library interface, and the Web demo check their input 
 History input uses Git's display-oriented message output and has its own limitations.
 Hook installation and paths where hooks do not run are outside this design.
 
-Filtering does not change footer heuristics, trailer rules, or special header exemptions.
-It also preserves the design principles of measuring display width and distinguishing warnings from errors;
-it does not change the meaning of `--strict`.
+Filtering does not change footer heuristics, trailer rules, special header exemptions, display width measurement,
+diagnostic severity, or the meaning of `--strict`.
 
 ## Filtering and line structure
 
@@ -50,6 +49,7 @@ Scissors recognition uses the original line ending and requires an exact match e
 This fixed condition does not automatically track every Git version.
 With `Git 2.54.0 (Apple Git-157)` on macOS, `git commit -e --cleanup=scissors` cut at an LF marker saved by the editor,
 but not at a CRLF marker; in the latter case, subsequent cleanup converted the remaining line endings to LF.
+If the linter truncated at that CRLF marker, it would skip checking lines that Git kept.
 Windows-specific behavior and real-hook tests with Git for Windows have not been verified.
 C runtime text-mode conversion alone is not enough to determine how Git reads the input.
 The LF-only condition can be reconsidered if an actual problem is confirmed.
