@@ -1,8 +1,9 @@
 # Use an explicit known-key registry to anchor mixed trailer blocks
 
-To anchor recognition of a mixed paragraph (prose combined with trailers) as a trailer block,
-match trailer starts against an explicit list of known trailer keys using ASCII case-insensitive exact matching,
-rather than using syntactic heuristics such as requiring an uppercase initial letter.
+To anchor recognition of a mixed paragraph
+(prose combined with trailers)
+as a trailer block, match trailer starts against an explicit list of known trailer keys using ASCII case-insensitive
+exact matching, rather than using syntactic heuristics such as requiring an uppercase initial letter.
 The trade-off is that a mixed paragraph containing only unregistered keys cannot be recognized as a trailer block,
 even though an all-trailer paragraph with unknown keys is still recognized.
 Do not support globs or regular expressions for registering known trailer keys:
